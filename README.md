@@ -37,7 +37,7 @@ A full-stack web application designed to simplify public complaint registration,
 
 **Domain:** AI & Full Stack Web Development
 
-**GitHub:** https://github.com/himanshu8208
+**GitHub:** https://github.com/aiengineernaina-code
 
 ---
 ⭐ Developed for Academic and Educational Purposes.
