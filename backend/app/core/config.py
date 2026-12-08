@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    @property
+    def is_supabase_configured(self) -> bool:
+        return bool(
+            self.supabase_url
+            and self.supabase_service_role_key
+            and "your-project-id" not in self.supabase_url
+            and "your-supabase-service-role-key" not in self.supabase_service_role_key
+        )
+
 
 @lru_cache
 def get_settings() -> Settings:

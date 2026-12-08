@@ -10,7 +10,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 def get_supabase_admin(settings: Settings = Depends(get_settings)) -> Client:
     """Return a Supabase client authenticated with the service role key."""
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not settings.is_supabase_configured:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase credentials are not configured on the backend.",

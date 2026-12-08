@@ -11,5 +11,5 @@ def health_check(settings: Settings = Depends(get_settings)) -> dict[str, object
     return {
         "status": "ok",
         "environment": settings.app_env,
-        "supabase_configured": bool(settings.supabase_url and settings.supabase_service_role_key),
+        "supabase_configured": settings.is_supabase_configured,
     }
