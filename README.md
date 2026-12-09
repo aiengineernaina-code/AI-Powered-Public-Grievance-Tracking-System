@@ -29,26 +29,27 @@ A full-stack web application designed to simplify public complaint registration,
 ## 🚀 Quick Start
 
 ### 1. Supabase Setup
-1. Create a project at [supabase.com](https://supabase.com).
-2. Run the SQL in `supabase/migrations/001_initial_schema.sql` inside the Supabase SQL Editor.
-3. Copy your project URL, `anon` key, and `service_role` key.
+1. Create a project at [supabase.com](https://supabase.com) with **Postgres (DEFAULT)** and all three **Data access** checkboxes enabled (`Enable Data API`, `Grant API access to new tables automatically`, `Enable RLS on new tables automatically`).
+2. Run `supabase/migrations/001_initial_schema.sql` and `supabase/seed.sql` inside the Supabase **SQL Editor**.
+3. Under **Authentication → URL Configuration**, set **Site URL** to `http://localhost:5173` and add `http://localhost:5173/reset-password` to **Redirect URLs**.
+4. Copy your **Project URL**, `anon` key, and `service_role` key from **Project Settings → API**.
 
 ### 2. Backend (FastAPI)
-```bash
+```powershell
 cd backend
 python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+# Fill in SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in backend/.env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
 ### 3. Frontend (React + Vite)
-```bash
+```powershell
 cd frontend
 npm install
-cp .env.example .env
+Copy-Item .env.example .env
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in frontend/.env
 npm run dev
 ```
 
