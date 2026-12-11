@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Mail, Send } from "lucide-react";
+import { Mail, MailCheck, RefreshCw, Send } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
@@ -16,12 +16,15 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const sentAtRef = useRef<number>(0);
+
+  const handleResetComplete = useCallback(() => {
+    showSuccess("Password changed successfully! Please login with your new password.");
+    navigate("/", { replace: true });
+  }, [navigate, showSuccess]);
 
   useEffect(() => {
-    function handleResetComplete() {
-      showSuccess("Password changed successfully! Please login with your new password.");
-      navigate("/", { replace: true });
-    }
+    if (!emailSent) return;
 
     let channel: BroadcastChannel | null = null;
     if ("BroadcastChannel" in window) {
@@ -33,6 +36,17 @@ export function ForgotPasswordPage() {
       };
     }
 
+    function checkStorageFlag() {
+      try {
+        const raw = localStorage.getItem(PASSWORD_RESET_STORAGE_KEY);
+        if (raw && Number(raw) >= sentAtRef.current) {
+          handleResetComplete();
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     function handleStorage(event: StorageEvent) {
       if (event.key === PASSWORD_RESET_STORAGE_KEY && event.newValue) {
         handleResetComplete();
@@ -40,11 +54,16 @@ export function ForgotPasswordPage() {
     }
 
     window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", checkStorageFlag);
+    const intervalId = window.setInterval(checkStorageFlag, 1000);
+
     return () => {
       channel?.close();
       window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", checkStorageFlag);
+      window.clearInterval(intervalId);
     };
-  }, [navigate, showSuccess]);
+  }, [emailSent, handleResetComplete]);
 
   async function sendResetEmail() {
     const trimmedEmail = email.trim().toLowerCase();
@@ -75,6 +94,7 @@ export function ForgotPasswordPage() {
         return;
       }
 
+      sentAtRef.current = Date.now();
       setEmailSent(true);
       showSuccess("Password reset link sent to your email! Open the link in your inbox to change your password.");
     } catch (err) {
@@ -87,6 +107,55 @@ export function ForgotPasswordPage() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     void sendResetEmail();
+  }
+
+  if (emailSent) {
+    return (
+      <AuthLayout>
+        <div style={{ textAlign: "center" }}>
+          <div
+            style={{
+              width: "52px",
+              height: "52px",
+              borderRadius: "14px",
+              background: "var(--primary-soft)",
+              color: "var(--primary)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: "1rem",
+            }}
+          >
+            <MailCheck size={26} />
+          </div>
+          <h1 className="card-title">Check your email</h1>
+          <p className="card-subtitle" style={{ marginBottom: "1.25rem" }}>
+            Waiting for password update confirmation...
+          </p>
+
+          <div className="info-box" style={{ textAlign: "left" }}>
+            Reset link sent to <strong>{email.trim().toLowerCase()}</strong>. Once you change your
+            password on the link page, this page will automatically return to Login.
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-full"
+            onClick={() => void sendResetEmail()}
+            disabled={loading}
+          >
+            <RefreshCw size={15} />
+            {loading ? "Resending..." : "Resend Reset Email"}
+          </button>
+
+          <div className="auth-links">
+            <Link className="text-link" to="/">
+              Back to Login
+            </Link>
+          </div>
+        </div>
+      </AuthLayout>
+    );
   }
 
   return (
@@ -120,20 +189,9 @@ export function ForgotPasswordPage() {
           </div>
         </div>
 
-        {emailSent && (
-          <div className="info-box">
-            Reset link sent to <strong>{email.trim().toLowerCase()}</strong>. Once you change your
-            password on the link page, this page will automatically return to Login.
-          </div>
-        )}
-
         <button className="btn btn-full" type="submit" disabled={loading || !isSupabaseConfigured}>
           <Send size={15} />
-          {loading
-            ? "Sending..."
-            : emailSent
-              ? "Resend Reset Email"
-              : "Send Password Reset Link"}
+          {loading ? "Sending..." : "Send Password Reset Link"}
         </button>
       </form>
 

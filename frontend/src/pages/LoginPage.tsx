@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
+import { PasswordInput } from "../components/PasswordInput";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -89,7 +90,7 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="Enter your email address"
               autoComplete="email"
               required
             />
@@ -98,18 +99,26 @@ export function LoginPage() {
 
         <div className="form-group">
           <label htmlFor="login-password">Password</label>
-          <div className="input-with-icon">
-            <Lock size={16} className="input-icon" />
-            <input
-              id="login-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
+          <PasswordInput
+            id="login-password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        <div className="auth-links-row" style={{ marginTop: "0.25rem", marginBottom: "1.15rem" }}>
+          <span>
+            New here?{" "}
+            <Link className="text-link" to="/register">
+              Create Account
+            </Link>
+          </span>
+          <Link className="text-link" to="/forgot-password">
+            Forgot password?
+          </Link>
         </div>
 
         <button className="btn btn-full" type="submit" disabled={loading || !isSupabaseConfigured}>
@@ -117,15 +126,6 @@ export function LoginPage() {
           {!loading && <ArrowRight size={16} />}
         </button>
       </form>
-
-      <div className="auth-links-row">
-        <Link className="text-link" to="/register">
-          Create account
-        </Link>
-        <Link className="text-link" to="/forgot-password">
-          Forgot password?
-        </Link>
-      </div>
     </AuthLayout>
   );
 }

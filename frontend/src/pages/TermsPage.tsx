@@ -47,7 +47,7 @@ export function TermsPage() {
           <ArrowLeft size={15} />
           Back to Registration
         </Link>
-        <Link className="text-link" to="/">
+        <Link className="btn" to="/">
           Go to Login
         </Link>
       </div>

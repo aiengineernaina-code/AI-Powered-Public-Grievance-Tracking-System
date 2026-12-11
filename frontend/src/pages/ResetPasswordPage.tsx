@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, KeyRound, Lock, Mail } from "lucide-react";
+import { CheckCircle2, KeyRound, Mail } from "lucide-react";
+import { PasswordInput } from "../components/PasswordInput";
 import { useToast } from "../context/ToastContext";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
@@ -98,8 +99,8 @@ export function ResetPasswordPage() {
         return;
       }
 
-      await supabase.auth.signOut();
       notifyMainPagePasswordChanged();
+      await supabase.auth.signOut();
       setChanged(true);
       showSuccess("Password changed successfully! You may leave this page.");
     } catch (err) {
@@ -176,34 +177,26 @@ export function ResetPasswordPage() {
         <form onSubmit={handleUpdatePassword} noValidate>
           <div className="form-group">
             <label htmlFor="new-password">New Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
-              <input
-                id="new-password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
-                autoComplete="new-password"
-                required
-              />
-            </div>
+            <PasswordInput
+              id="new-password"
+              value={newPassword}
+              onChange={setNewPassword}
+              placeholder="Enter new password"
+              autoComplete="new-password"
+              required
+            />
           </div>
 
           <div className="form-group">
             <label htmlFor="confirm-new-password">Confirm New Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
-              <input
-                id="confirm-new-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                autoComplete="new-password"
-                required
-              />
-            </div>
+            <PasswordInput
+              id="confirm-new-password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Re-enter new password"
+              autoComplete="new-password"
+              required
+            />
           </div>
 
           <button className="btn btn-full" type="submit" disabled={loading}>

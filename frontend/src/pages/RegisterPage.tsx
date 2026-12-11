@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, Mail, Phone, User, UserPlus } from "lucide-react";
+import { Mail, Phone, User, UserPlus } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
+import { PasswordInput } from "../components/PasswordInput";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -146,7 +147,7 @@ export function RegisterPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="Enter your email address"
               autoComplete="email"
               required
             />
@@ -162,7 +163,7 @@ export function RegisterPage() {
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g. +91 9876543210"
+              placeholder="Enter your phone number"
               autoComplete="tel"
             />
           </div>
@@ -171,34 +172,26 @@ export function RegisterPage() {
         <div className="form-grid">
           <div className="form-group">
             <label htmlFor="reg-password">Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
-              <input
-                id="reg-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 chars"
-                autoComplete="new-password"
-                required
-              />
-            </div>
+            <PasswordInput
+              id="reg-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Create password"
+              autoComplete="new-password"
+              required
+            />
           </div>
 
           <div className="form-group">
             <label htmlFor="reg-confirm-password">Confirm Password</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
-              <input
-                id="reg-confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                autoComplete="new-password"
-                required
-              />
-            </div>
+            <PasswordInput
+              id="reg-confirm-password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Re-enter password"
+              autoComplete="new-password"
+              required
+            />
           </div>
         </div>
 

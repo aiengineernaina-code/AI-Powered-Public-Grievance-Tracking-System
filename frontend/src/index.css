@@ -370,13 +370,10 @@ h4 {
 .input-icon {
   position: absolute;
   left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--text-muted);
   pointer-events: none;
-}
-
-.input-with-icon input {
-  width: 100%;
-  padding-left: 2.55rem;
 }
 
 .form-group input,
@@ -390,6 +387,38 @@ h4 {
   color: var(--text-primary);
   background: #ffffff;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-group .input-with-icon input,
+.input-with-icon input {
+  width: 100%;
+  padding-left: 2.65rem;
+}
+
+.form-group .input-with-icon input.password-input-field,
+.input-with-icon input.password-input-field {
+  padding-right: 2.75rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.3rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
 }
 
 .form-group input:focus,
@@ -715,13 +744,15 @@ h4 {
 
 .filter-search-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
   flex: 1;
   min-width: 240px;
 }
 
 .filter-search-wrap input {
   width: 100%;
-  padding: 0.62rem 0.85rem 0.62rem 2.45rem;
+  padding: 0.62rem 0.85rem 0.62rem 2.6rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font: inherit;
@@ -915,20 +946,24 @@ h4 {
   color: var(--text-secondary);
 }
 
-/* Centered Screen Toast */
+/* Top-Centered Toast (Non-blurred background) */
 .center-toast-backdrop {
   position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(3px);
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+  backdrop-filter: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 1rem;
+  padding: 1.25rem 1rem 0;
+  pointer-events: none;
   z-index: 9999;
 }
 
 .center-toast {
+  pointer-events: auto;
   width: 100%;
   max-width: 440px;
   background: #ffffff;
