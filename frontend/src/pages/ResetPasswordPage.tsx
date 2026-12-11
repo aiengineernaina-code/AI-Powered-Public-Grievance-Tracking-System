@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { CheckCircle2, KeyRound, Lock, Mail } from "lucide-react";
 import { useToast } from "../context/ToastContext";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
@@ -28,7 +29,6 @@ export function ResetPasswordPage() {
     let mounted = true;
     const client = supabase;
 
-    // Check if URL contains an error from Supabase (e.g. expired link)
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const queryParams = new URLSearchParams(window.location.search);
     const urlError =
@@ -143,13 +143,14 @@ export function ResetPasswordPage() {
     return (
       <section className="auth-card">
         <div className="success-box">
-          <h1 className="card-title">Password Changed</h1>
+          <CheckCircle2 size={36} style={{ marginBottom: "0.5rem" }} />
+          <h1 className="card-title">Password Updated</h1>
           <p>
             Your password has been updated successfully. <strong>You may leave this page.</strong>
           </p>
           <p style={{ marginBottom: 0 }}>
             <Link className="text-link" to="/">
-              Go to Login Page
+              Return to Login Page
             </Link>
           </p>
         </div>
@@ -159,8 +160,8 @@ export function ResetPasswordPage() {
 
   return (
     <section className="auth-card">
-      <h1 className="card-title">Reset Password</h1>
-      <p className="card-subtitle">Set a new password for your account.</p>
+      <h1 className="card-title">Set New Password</h1>
+      <p className="card-subtitle">Choose a strong new password for your account.</p>
 
       {!isSupabaseConfigured && (
         <div className="banner-warning">
@@ -175,52 +176,61 @@ export function ResetPasswordPage() {
         <form onSubmit={handleUpdatePassword} noValidate>
           <div className="form-group">
             <label htmlFor="new-password">New Password</label>
-            <input
-              id="new-password"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              autoComplete="new-password"
-              required
-            />
+            <div className="input-with-icon">
+              <Lock size={16} className="input-icon" />
+              <input
+                id="new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                autoComplete="new-password"
+                required
+              />
+            </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="confirm-new-password">Confirm New Password</label>
-            <input
-              id="confirm-new-password"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter new password"
-              autoComplete="new-password"
-              required
-            />
+            <div className="input-with-icon">
+              <Lock size={16} className="input-icon" />
+              <input
+                id="confirm-new-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                autoComplete="new-password"
+                required
+              />
+            </div>
           </div>
 
           <button className="btn btn-full" type="submit" disabled={loading}>
+            <KeyRound size={16} />
             {loading ? "Updating Password..." : "Change Password"}
           </button>
         </form>
       ) : (
         <div>
           <div className="banner-warning">
-            This password reset link is invalid or has expired. You can request a new reset email
-            below.
+            This password reset link is invalid or has expired. Request a new reset email below.
           </div>
 
           <form onSubmit={handleResendEmail} noValidate>
             <div className="form-group">
-              <label htmlFor="resend-email">Email</label>
-              <input
-                id="resend-email"
-                type="email"
-                value={resendEmail}
-                onChange={(e) => setResendEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-              />
+              <label htmlFor="resend-email">Email Address</label>
+              <div className="input-with-icon">
+                <Mail size={16} className="input-icon" />
+                <input
+                  id="resend-email"
+                  type="email"
+                  value={resendEmail}
+                  onChange={(e) => setResendEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                />
+              </div>
             </div>
 
             <button

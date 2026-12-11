@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Mail, Send } from "lucide-react";
+import { AuthLayout } from "../components/AuthLayout";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -88,10 +90,10 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <section className="auth-card">
-      <h1 className="card-title">Forgot Password</h1>
+    <AuthLayout>
+      <h1 className="card-title">Reset your password</h1>
       <p className="card-subtitle">
-        Enter your registered email to receive a password reset link.
+        Enter your registered email address and we will send you a password reset link.
       </p>
 
       {!isSupabaseConfigured && (
@@ -104,15 +106,18 @@ export function ForgotPasswordPage() {
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
           <label htmlFor="forgot-email">Registered Email</label>
-          <input
-            id="forgot-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-          />
+          <div className="input-with-icon">
+            <Mail size={16} className="input-icon" />
+            <input
+              id="forgot-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+          </div>
         </div>
 
         {emailSent && (
@@ -123,10 +128,11 @@ export function ForgotPasswordPage() {
         )}
 
         <button className="btn btn-full" type="submit" disabled={loading || !isSupabaseConfigured}>
+          <Send size={15} />
           {loading
             ? "Sending..."
             : emailSent
-              ? "Resend Email"
+              ? "Resend Reset Email"
               : "Send Password Reset Link"}
         </button>
       </form>
@@ -136,6 +142,6 @@ export function ForgotPasswordPage() {
           Back to Login
         </Link>
       </div>
-    </section>
+    </AuthLayout>
   );
 }

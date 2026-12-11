@@ -1,12 +1,20 @@
 import { Link } from "react-router-dom";
+import { ArrowLeft, Shield } from "lucide-react";
 
 export function TermsPage() {
   return (
-    <section className="wide-card">
-      <h1 className="card-title">Terms and Conditions</h1>
-      <p className="card-subtitle">
-        AI-Powered Smart Public Grievance &amp; Resolution Tracking System
-      </p>
+    <section className="wide-card" style={{ maxWidth: "760px", margin: "0 auto" }}>
+      <div className="section-header" style={{ marginBottom: "1rem" }}>
+        <div>
+          <span className="badge" style={{ marginBottom: "0.5rem" }}>
+            <Shield size={12} /> Legal &amp; Privacy
+          </span>
+          <h1 className="card-title">Terms and Conditions</h1>
+          <p className="card-subtitle" style={{ marginBottom: 0 }}>
+            AI-Powered Smart Public Grievance &amp; Resolution Tracking System
+          </p>
+        </div>
+      </div>
 
       <div>
         <h3>1. Acceptance of Terms</h3>
@@ -24,7 +32,7 @@ export function TermsPage() {
         <h3>3. Acceptable Use</h3>
         <p>
           Users must not submit spam, abusive content, or fabricated complaints. Submissions may be
-          categorized and prioritized automatically using AI tools for faster department routing.
+          categorized and prioritized automatically using AI/NLP models for faster department routing.
         </p>
 
         <h3>4. Updates to Terms</h3>
@@ -36,6 +44,7 @@ export function TermsPage() {
 
       <div className="auth-links-row" style={{ marginTop: "1.75rem" }}>
         <Link className="btn" to="/register">
+          <ArrowLeft size={15} />
           Back to Registration
         </Link>
         <Link className="text-link" to="/">

@@ -1,10 +1,17 @@
+from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, EmailStr
 from supabase import Client
 
-from app.core.supabase import get_supabase_admin
+from app.core.supabase import get_current_user, get_supabase_admin
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
+
+
+@router.get("/me")
+def get_my_profile(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    """Return the authenticated user's profile and role."""
+    return current_user
 
 
 class EmailCheckRequest(BaseModel):

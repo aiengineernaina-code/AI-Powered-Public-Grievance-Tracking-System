@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Lock, Mail } from "lucide-react";
+import { AuthLayout } from "../components/AuthLayout";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -66,9 +68,9 @@ export function LoginPage() {
   }
 
   return (
-    <section className="auth-card">
-      <h1 className="card-title">Login</h1>
-      <p className="card-subtitle">Sign in to access the Public Grievance Tracking System.</p>
+    <AuthLayout>
+      <h1 className="card-title">Welcome back</h1>
+      <p className="card-subtitle">Sign in to your citizen or administrator account.</p>
 
       {!isSupabaseConfigured && (
         <div className="banner-warning">
@@ -79,44 +81,51 @@ export function LoginPage() {
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
-          <label htmlFor="login-email">Email</label>
-          <input
-            id="login-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-          />
+          <label htmlFor="login-email">Email Address</label>
+          <div className="input-with-icon">
+            <Mail size={16} className="input-icon" />
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+          </div>
         </div>
 
         <div className="form-group">
           <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            required
-          />
+          <div className="input-with-icon">
+            <Lock size={16} className="input-icon" />
+            <input
+              id="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
         </div>
 
         <button className="btn btn-full" type="submit" disabled={loading || !isSupabaseConfigured}>
-          {loading ? "Signing In..." : "Login"}
+          {loading ? "Signing In..." : "Sign In"}
+          {!loading && <ArrowRight size={16} />}
         </button>
       </form>
 
       <div className="auth-links-row">
         <Link className="text-link" to="/register">
-          Create new account (Register)
+          Create account
         </Link>
         <Link className="text-link" to="/forgot-password">
-          Forgot Password?
+          Forgot password?
         </Link>
       </div>
-    </section>
+    </AuthLayout>
   );
 }

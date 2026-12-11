@@ -52,7 +52,20 @@ def get_current_user(
         .limit(1)
         .execute()
     )
-    profile = profile_result.data[0] if profile_result.data else {"id": user.id, "role": "citizen"}
+    if profile_result.data:
+        profile = profile_result.data[0]
+    else:
+        # Ensure a profile row exists so grievance foreign keys never fail
+        metadata = getattr(user, "user_metadata", None) or {}
+        new_profile = {
+            "id": user.id,
+            "full_name": metadata.get("full_name", "") or "",
+            "email": user.email,
+            "phone": metadata.get("phone") or None,
+        }
+        inserted = supabase.table("profiles").upsert(new_profile).execute()
+        profile = inserted.data[0] if inserted.data else {"id": user.id, "role": "citizen"}
+
     return {
         "id": user.id,
         "email": user.email,

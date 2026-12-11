@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AlertCircle, CheckCircle2, X } from "lucide-react";
 
 type ToastType = "success" | "error";
 
@@ -71,11 +72,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="center-toast-icon" aria-hidden="true">
-              {toast.type === "success" ? "✓" : "!"}
+              {toast.type === "success" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
             </div>
             <div className="center-toast-body">
               <strong className="center-toast-title">
-                {toast.type === "success" ? "Success" : "Error"}
+                {toast.type === "success" ? "Success" : "Action Required"}
               </strong>
               <p className="center-toast-message">{toast.message}</p>
             </div>
@@ -85,7 +86,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               onClick={dismissToast}
               aria-label="Close notification"
             >
-              ×
+              <X size={18} />
             </button>
           </div>
         </div>

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Lock, Mail, Phone, User, UserPlus } from "lucide-react";
+import { AuthLayout } from "../components/AuthLayout";
 import { useToast } from "../context/ToastContext";
 import { checkEmailExists } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -87,7 +89,6 @@ export function RegisterPage() {
         return;
       }
 
-      // When email confirmation is enabled, Supabase returns an empty identities list for existing emails
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         showError("User already exists with this email. Please login instead.");
         return;
@@ -108,9 +109,9 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="auth-card">
-      <h1 className="card-title">Register</h1>
-      <p className="card-subtitle">Create an account to submit and track public grievances.</p>
+    <AuthLayout>
+      <h1 className="card-title">Create account</h1>
+      <p className="card-subtitle">Register to submit and track public grievances.</p>
 
       {!isSupabaseConfigured && (
         <div className="banner-warning">
@@ -121,67 +122,84 @@ export function RegisterPage() {
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
-          <label htmlFor="reg-name">Name</label>
-          <input
-            id="reg-name"
-            type="text"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Enter your full name"
-            autoComplete="name"
-            required
-          />
+          <label htmlFor="reg-name">Full Name</label>
+          <div className="input-with-icon">
+            <User size={16} className="input-icon" />
+            <input
+              id="reg-name"
+              type="text"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter your full name"
+              autoComplete="name"
+              required
+            />
+          </div>
         </div>
 
         <div className="form-group">
-          <label htmlFor="reg-email">Email</label>
-          <input
-            id="reg-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-          />
+          <label htmlFor="reg-email">Email Address</label>
+          <div className="input-with-icon">
+            <Mail size={16} className="input-icon" />
+            <input
+              id="reg-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+          </div>
         </div>
 
         <div className="form-group">
           <label htmlFor="reg-phone">Phone No. (Optional)</label>
-          <input
-            id="reg-phone"
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="e.g. +91 9876543210"
-            autoComplete="tel"
-          />
+          <div className="input-with-icon">
+            <Phone size={16} className="input-icon" />
+            <input
+              id="reg-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="e.g. +91 9876543210"
+              autoComplete="tel"
+            />
+          </div>
         </div>
 
-        <div className="form-group">
-          <label htmlFor="reg-password">Password</label>
-          <input
-            id="reg-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimum 6 characters"
-            autoComplete="new-password"
-            required
-          />
-        </div>
+        <div className="form-grid">
+          <div className="form-group">
+            <label htmlFor="reg-password">Password</label>
+            <div className="input-with-icon">
+              <Lock size={16} className="input-icon" />
+              <input
+                id="reg-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min 6 chars"
+                autoComplete="new-password"
+                required
+              />
+            </div>
+          </div>
 
-        <div className="form-group">
-          <label htmlFor="reg-confirm-password">Confirm Password</label>
-          <input
-            id="reg-confirm-password"
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your password"
-            autoComplete="new-password"
-            required
-          />
+          <div className="form-group">
+            <label htmlFor="reg-confirm-password">Confirm Password</label>
+            <div className="input-with-icon">
+              <Lock size={16} className="input-icon" />
+              <input
+                id="reg-confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+                autoComplete="new-password"
+                required
+              />
+            </div>
+          </div>
         </div>
 
         <label className="checkbox-row">
@@ -200,7 +218,8 @@ export function RegisterPage() {
         </label>
 
         <button className="btn btn-full" type="submit" disabled={loading || !isSupabaseConfigured}>
-          {loading ? "Creating Account..." : "Register"}
+          <UserPlus size={16} />
+          {loading ? "Creating Account..." : "Create Account"}
         </button>
       </form>
 
@@ -208,10 +227,10 @@ export function RegisterPage() {
         <span>
           Already have an account?{" "}
           <Link className="text-link" to="/">
-            Back to Login
+            Sign in
           </Link>
         </span>
       </div>
-    </section>
+    </AuthLayout>
   );
 }
