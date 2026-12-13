@@ -35,6 +35,8 @@ class GrievanceClassifyResponse(BaseModel):
     priority: GrievancePriority
     summary: str
     confidence: float = Field(..., ge=0.0, le=1.0)
+    low_confidence: bool = False
+    confidence_warning: str | None = None
     model_used: str
     used_fallback: bool = False
     fallback_reason: str | None = None
@@ -168,3 +170,26 @@ class DepartmentResponse(BaseModel):
     code: str
     name: str
     description: str | None = None
+
+
+class PublicGrievanceTrackInfo(BaseModel):
+    id: str
+    tracking_code: str
+    title: str
+    category: str
+    priority: GrievancePriority
+    status: GrievanceStatus
+    created_at: datetime
+    updated_at: datetime
+
+
+class PublicGrievanceTrackUpdate(BaseModel):
+    id: str
+    status: GrievanceStatus
+    comment: str
+    created_at: datetime
+
+
+class PublicGrievanceTrackResponse(BaseModel):
+    grievance: PublicGrievanceTrackInfo
+    updates: list[PublicGrievanceTrackUpdate] = []

@@ -1,3 +1,4 @@
+import re
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -10,9 +11,10 @@ from app.main import app
 
 
 class FakeQuery:
-    def __init__(self, db: dict[str, list[dict]], table_name: str):
+    def __init__(self, db: dict[str, list[dict]], table_name: str, fail_ops: set[tuple[str, str]] | None = None):
         self.db = db
         self.table_name = table_name
+        self.fail_ops = fail_ops or set()
         self._op = "select"
         self._filters: list[tuple[str, object]] = []
         self._payload = None
@@ -60,6 +62,9 @@ class FakeQuery:
         return all(row.get(col) == val for col, val in self._filters)
 
     def execute(self):
+        if (self.table_name, self._op) in self.fail_ops:
+            raise RuntimeError(f"Simulated {self._op} failure on {self.table_name}")
+
         rows = self.db[self.table_name]
         now = datetime.now(timezone.utc).isoformat()
 
@@ -131,6 +136,7 @@ class FakeStorage:
 class FakeSupabase:
     def __init__(self):
         self.dept_id = str(uuid4())
+        self.fail_ops: set[tuple[str, str]] = set()
         self.db: dict[str, list[dict]] = {
             "departments": [
                 {"id": self.dept_id, "code": "WATER", "name": "Water Supply", "description": "Water issues"}
@@ -141,7 +147,7 @@ class FakeSupabase:
         self.storage = FakeStorage()
 
     def table(self, name: str) -> FakeQuery:
-        return FakeQuery(self.db, name)
+        return FakeQuery(self.db, name, self.fail_ops)
 
 
 class GrievanceApiTests(unittest.TestCase):
@@ -284,6 +290,102 @@ class GrievanceApiTests(unittest.TestCase):
         )
         self.assertEqual(ok_res.status_code, 201)
         self.assertIn("attachment_url", ok_res.json())
+
+    def test_tracking_code_format_and_public_tracking_privacy(self):
+        create_res = self.client.post(
+            "/api/grievances",
+            json={
+                "title": "Streetlight failure",
+                "description": "Private description mentioning house #42 and phone 555-0199.",
+                "category": "Electricity",
+                "location": "Private Lane 42",
+                "priority": "high",
+                "attachment_url": "https://example.supabase.co/storage/v1/object/public/grievance-attachments/user-1/secret.png",
+            },
+        )
+        self.assertEqual(create_res.status_code, 201)
+        code = create_res.json()["tracking_code"]
+        self.assertRegex(code, r"^GRV-\d{8}-[0-9A-F]{16}$")
+
+        # Public tracking endpoint does not require auth and must omit private details
+        app.dependency_overrides.pop(get_current_user, None)
+        track_res = self.client.get(f"/api/grievances/track/{code.lower()}")
+        self.assertEqual(track_res.status_code, 200)
+        body = track_res.json()
+        grievance = body["grievance"]
+        self.assertEqual(grievance["tracking_code"], code)
+        self.assertEqual(grievance["status"], "submitted")
+        for private_field in (
+            "citizen_id",
+            "description",
+            "location",
+            "attachment_url",
+            "assigned_to",
+            "ai_summary",
+            "ai_overridden_by",
+        ):
+            self.assertNotIn(private_field, grievance)
+        self.assertEqual(len(body["updates"]), 1)
+        self.assertNotIn("updated_by", body["updates"][0])
+
+        injection_res = self.client.get(
+            "/api/grievances/track/GRV-20261213-ABCD%27%3B%20DROP%20TABLE%20public.grievances%3B%20--"
+        )
+        self.assertEqual(injection_res.status_code, 404)
+
+    def test_submission_and_status_update_roll_back_when_history_fails(self):
+        # 1. If initial grievance_updates insert fails, grievance row is rolled back
+        self.fake_supabase.fail_ops.add(("grievance_updates", "insert"))
+        fail_create = self.client.post(
+            "/api/grievances",
+            json={
+                "title": "Burst water main",
+                "description": "Large pipe burst flooding main junction.",
+                "category": "Water Supply",
+                "location": "Main Junction",
+                "priority": "high",
+            },
+        )
+        self.assertEqual(fail_create.status_code, 500)
+        self.assertEqual(self.fake_supabase.db["grievances"], [])
+        self.assertEqual(self.fake_supabase.db["grievance_updates"], [])
+
+        # 2. Normal creation succeeds and records 1 initial history entry
+        self.fake_supabase.fail_ops.clear()
+        create_res = self.client.post(
+            "/api/grievances",
+            json={
+                "title": "Burst water main",
+                "description": "Large pipe burst flooding main junction.",
+                "category": "Water Supply",
+                "location": "Main Junction",
+                "priority": "high",
+            },
+        )
+        self.assertEqual(create_res.status_code, 201)
+        grievance_id = create_res.json()["id"]
+        self.assertEqual(len(self.fake_supabase.db["grievance_updates"]), 1)
+
+        # 3. Invalid department on status update fails before mutating grievance or history
+        self.active_user = {"id": "admin-1", "email": "admin@example.com", "role": "admin"}
+        bad_dept_res = self.client.patch(
+            f"/api/grievances/{grievance_id}/status",
+            json={"status": "in_progress", "department_id": str(uuid4())},
+        )
+        self.assertEqual(bad_dept_res.status_code, 400)
+        self.assertEqual(self.fake_supabase.db["grievances"][0]["status"], "submitted")
+        self.assertEqual(len(self.fake_supabase.db["grievance_updates"]), 1)
+
+        # 4. If grievance_updates insert fails during status update, status change is rolled back
+        self.fake_supabase.fail_ops.add(("grievance_updates", "insert"))
+        fail_status_res = self.client.patch(
+            f"/api/grievances/{grievance_id}/status",
+            json={"status": "resolved", "priority": "low", "comment": "Resolved"},
+        )
+        self.assertEqual(fail_status_res.status_code, 500)
+        self.assertEqual(self.fake_supabase.db["grievances"][0]["status"], "submitted")
+        self.assertEqual(self.fake_supabase.db["grievances"][0]["priority"], "high")
+        self.assertEqual(len(self.fake_supabase.db["grievance_updates"]), 1)
 
 
 if __name__ == "__main__":

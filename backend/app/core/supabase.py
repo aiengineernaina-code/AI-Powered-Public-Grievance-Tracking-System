@@ -72,3 +72,23 @@ def get_current_user(
         "role": profile.get("role", "citizen"),
         "profile": profile,
     }
+
+
+def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    """Ensure the authenticated user has admin or department_staff privileges."""
+    if current_user.get("role") not in ("admin", "department_staff"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges are required to access this resource.",
+        )
+    return current_user
+
+
+def require_strict_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    """Ensure the authenticated user has full 'admin' privileges."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Full administrator privileges are required to perform this action.",
+        )
+    return current_user

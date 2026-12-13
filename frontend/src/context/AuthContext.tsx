@@ -26,30 +26,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
+    let authEventSeen = false;
+    let roleSyncVersion = 0;
 
-    async function syncProfileRole(nextSession: Session | null) {
+    async function syncProfileRole(nextSession: Session | null, version: number) {
       if (!nextSession?.access_token) {
-        if (mounted) setRole("citizen");
+        if (mounted && version === roleSyncVersion) setRole("citizen");
         return;
       }
-      const me = await getCurrentUserProfile(nextSession.access_token);
-      if (mounted && me?.role) {
-        setRole(me.role);
+      try {
+        const me = await getCurrentUserProfile(nextSession.access_token);
+        if (mounted && version === roleSyncVersion && me?.role) {
+          setRole(me.role);
+        }
+      } catch {
+        // Fail closed if the current session's role cannot be confirmed.
+        if (mounted && version === roleSyncVersion) setRole("citizen");
       }
     }
 
     void supabase.auth.getSession().then(async ({ data }) => {
-      if (!mounted) return;
+      // An auth event is newer than this initial lookup; don't let its result win a race.
+      if (!mounted || authEventSeen) return;
+      const version = ++roleSyncVersion;
       setSession(data.session);
-      await syncProfileRole(data.session);
-      if (mounted) setLoading(false);
+      await syncProfileRole(data.session, version);
+      if (mounted && version === roleSyncVersion) setLoading(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
+      authEventSeen = true;
+      const version = ++roleSyncVersion;
       setSession(nextSession);
-      void syncProfileRole(nextSession);
-      setLoading(false);
+      if (!nextSession?.access_token) {
+        setRole("citizen");
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      void syncProfileRole(nextSession, version).finally(() => {
+        if (mounted && version === roleSyncVersion) setLoading(false);
+      });
     });
 
     return () => {

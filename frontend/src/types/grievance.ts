@@ -21,6 +21,8 @@ export interface ClassificationPreview {
   priority: GrievancePriority;
   summary: string;
   confidence: number;
+  low_confidence?: boolean;
+  confidence_warning?: string | null;
   model_used: string;
   used_fallback: boolean;
   fallback_reason?: string | null;
@@ -93,10 +95,66 @@ export interface GrievanceAICorrectionPayload {
   comment?: string;
 }
 
+export interface GrievanceStatusUpdatePayload {
+  status: GrievanceStatus;
+  comment?: string;
+  department_id?: string | null;
+  priority?: GrievancePriority;
+}
+
+export interface PublicPortalStats {
+  total_grievances: number;
+  resolved_grievances: number;
+  departments_count: number;
+}
+
+export interface AdminStats {
+  total: number;
+  pending: number;
+  in_progress: number;
+  resolved: number;
+  rejected: number;
+  high_priority: number;
+  department_count: number;
+  citizen_count: number;
+}
+
+export interface AdminGrievance extends Grievance {
+  citizen_name?: string;
+  citizen_email?: string;
+  citizen_phone?: string;
+}
+
+export interface AdminAnalytics {
+  total_records: number;
+  by_department: { name: string; count: number; resolved: number }[];
+  by_category: { name: string; count: number }[];
+  monthly_trends: { month: string; submitted: number; resolved: number }[];
+  status_summary: { resolved: number; pending: number; in_progress: number; rejected: number };
+  priority_distribution: { priority: string; count: number }[];
+  department_performance: {
+    department: string;
+    total: number;
+    resolved: number;
+    pending: number;
+    resolution_rate: number;
+  }[];
+}
+
+export interface CitizenRecord {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  role: UserRole;
+  created_at: string;
+  grievance_count: number;
+}
+
 export interface GrievanceTrackResult {
   grievance: Pick<
     Grievance,
-    "id" | "tracking_code" | "title" | "category" | "priority" | "status" | "location" | "created_at" | "updated_at"
+    "id" | "tracking_code" | "title" | "category" | "priority" | "status" | "created_at" | "updated_at"
   >;
   updates: GrievanceUpdateItem[];
 }

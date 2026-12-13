@@ -16,7 +16,8 @@ class AIClassifierTests(unittest.TestCase):
         cases = [
             ("Broken water pipe", "Drinking water pipeline is leaking on main road.", "Water Supply"),
             ("Power outage", "Frequent electricity blackout and transformer issue.", "Electricity"),
-            ("Deep potholes", "Damaged asphalt road and broken traffic signal.", "Road & Transportation"),
+            ("Deep potholes", "Damaged asphalt road and sunken pavement near city bridge.", "Public Works"),
+            ("Broken traffic signal", "Irregular public bus service and broken traffic signal.", "Transportation"),
             ("Overflowing garbage", "Garbage bins overflowing and blocked drainage.", "Sanitation"),
             ("Clinic medicine shortage", "Government hospital lacks medicines and dengue care.", "Healthcare"),
             ("School roof leak", "Public high school classroom roof is leaking.", "Education"),

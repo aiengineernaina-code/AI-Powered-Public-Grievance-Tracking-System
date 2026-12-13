@@ -1,36 +1,55 @@
-# AI-Powered Smart Public Grievance & Resolution Tracking System
+# CivicPulse AI — AI-Powered Smart Public Grievance & Resolution Tracking System
 
 ## 📌 Project Overview
-A full-stack web application designed to simplify public complaint registration, tracking, and resolution using AI-based automation.
+A full-stack web application designed to simplify public complaint registration, automated AI categorization, department routing, and real-time resolution tracking for citizens and municipal administrators.
 
 ## 🎯 Key Features
-- User Registration and Login
-- Online Complaint Submission
-- AI-Based Complaint Classification
-- Complaint Priority Detection
-- Admin Dashboard
-- Department-Wise Complaint Management
-- Complaint Status Tracking
+- **Citizen & Admin Authentication:** Supabase Auth with registration, login, password reset, role-based access control (`citizen`, `department_staff`, `admin`), and RLS role-escalation protection.
+- **Online Complaint Submission & Attachments:** Citizens can submit grievances with location details and file attachments (`.jpg`, `.jpeg`, `.png`, `.webp`, `.pdf`, `.doc`, `.docx`, up to 5 MB via Supabase Storage).
+- **AI-Based Complaint Classification & Priority Detection:** Hybrid classification using Gemini/OpenAI (when configured) with an automatic local `scikit-learn` TF-IDF + Calibrated Logistic Regression fallback across 9 civic departments and 4 priority levels (`low`, `medium`, `high`, `critical`).
+- **Complaint Status Tracking:** Citizens can track grievances by tracking code (`GRV-YYYYMMDD-XXXXXXXXXXXXXXXX`), view status history, and manage/edit pending complaints.
+- **Admin Dashboard & Analytics:** Dedicated admin portal (`/admin`) with live KPIs, status queues (`pending`, `in_progress`, `resolved`, `rejected`), search/filtering, AI classification override, citizen directory, department CRUD, and analytics.
+- **Modern Responsive UI:** Light/dark theme toggle, toast notifications, landing page, citizen workspace, and profile management.
 
 ## 🛠️ Technologies Used
-- **Frontend:** React (Vite + TypeScript), React Router, Supabase JS Client
-- **Backend:** FastAPI (Python), Pydantic, Uvicorn
-- **Database & Auth:** Supabase (PostgreSQL, Auth, Row Level Security, Storage)
-- **AI/ML:** NLP-based Complaint Classification & Priority Detection
+- **Frontend:** React 18, TypeScript, Vite, React Router, Lucide Icons, Supabase JS Client
+- **Backend:** FastAPI (Python), Pydantic v2, Uvicorn, HTTPX
+- **Database, Auth & Storage:** Supabase (PostgreSQL, Auth, Row Level Security, Storage)
+- **AI/ML:** `scikit-learn` (TF-IDF + Calibrated Logistic Regression) with optional Gemini / OpenAI API integration
 - **Tools:** VS Code, Git, GitHub
 
 ## 📁 Project Structure
 ```text
-├── frontend/          # React + Vite + TypeScript client
-├── backend/           # FastAPI service (API + AI classification)
-└── supabase/          # PostgreSQL schema migrations & seed data
+├── frontend/                  # React + Vite + TypeScript client
+│   └── src/
+│       ├── components/        # AuthLayout, CitizenLayout, PasswordInput
+│       ├── context/           # AuthContext, ThemeContext, ToastContext
+│       ├── lib/               # API client & Supabase client
+│       ├── pages/             # Landing, Auth, Citizen Workspace & Admin Dashboard pages
+│       └── types/             # TypeScript interfaces
+├── backend/                   # FastAPI service (API + AI classification)
+│   ├── app/
+│   │   ├── api/routes/        # health, auth, departments, grievances, admin
+│   │   ├── core/              # Settings & Supabase dependencies
+│   │   ├── schemas/           # Pydantic models
+│   │   └── services/          # AI classifier & priority detector
+│   ├── scripts/               # create_admin.py CLI for initial admin setup
+│   └── tests/                 # unittest suites (admin, ai_classifier, grievances)
+└── supabase/
+    ├── migrations/            # Database schema, AI metadata, RBAC, and tracking code migrations
+    └── seed.sql               # Default civic departments
 ```
 
 ## 🚀 Quick Start
 
 ### 1. Supabase Setup
 1. Create a project at [supabase.com](https://supabase.com) with **Postgres (DEFAULT)** and all three **Data access** checkboxes enabled (`Enable Data API`, `Grant API access to new tables automatically`, `Enable RLS on new tables automatically`).
-2. Run `supabase/migrations/001_initial_schema.sql` and `supabase/seed.sql` inside the Supabase **SQL Editor**.
+2. Run the SQL files in order inside the Supabase **SQL Editor**:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_ai_classification_fields.sql`
+   - `supabase/migrations/003_rbac_and_admin_security.sql`
+   - `supabase/migrations/004_tracking_code_entropy.sql`
+   - `supabase/seed.sql`
 3. Under **Authentication → URL Configuration**, set **Site URL** to `http://localhost:5173` and add `http://localhost:5173/reset-password` to **Redirect URLs**.
 4. Copy your **Project URL**, `anon` key, and `service_role` key from **Project Settings → API**.
 
@@ -41,7 +60,23 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 # Fill in SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY in backend/.env
+# Optional: set GEMINI_API_KEY or OPENAI_API_KEY (falls back to local scikit-learn classifier if unset)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+#### Provision Initial Admin Account
+```powershell
+cd backend
+$env:ADMIN_EMAIL="admin@example.com"
+$env:ADMIN_PASSWORD="StrongPassword123!"
+$env:ADMIN_FULL_NAME="System Administrator"
+.\.venv\Scripts\python.exe scripts/create_admin.py
+```
+
+#### Run Backend Tests
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 ### 3. Frontend (React + Vite)
@@ -54,17 +89,15 @@ npm run dev
 ```
 
 ## ⚙️ Workflow
-1. User registers and submits a complaint.
-2. AI analyzes and categorizes the complaint.
-3. Admin reviews and assigns the complaint.
-4. Department processes the complaint.
-5. User tracks the complaint status.
+1. Citizen registers or logs in and submits a complaint (with optional file attachment).
+2. AI analyzes the complaint text to predict category, department, priority, and summary.
+3. Admin logs in at `/login` (**Admin Login** tab), reviews the queue on `/admin`, optionally overrides AI classification, and updates status (`submitted` → `under_review` → `in_progress` → `resolved` / `rejected`). Full admins can also provision new admins at `/admin/register`.
+4. Citizen tracks real-time progress via `/grievances` or `/track` using their `GRV-YYYYMMDD-XXXXXXXXXXXXXXXX` tracking code.
 
 ## 🔮 Future Scope
 - AI Chatbot Integration
 - Multilingual Support
 - Email/SMS Notifications
-- Advanced Analytics Dashboard
 
 ## 👨‍💻 Developer
 **Naina Fating**

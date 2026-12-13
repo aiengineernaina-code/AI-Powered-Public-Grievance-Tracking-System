@@ -27,7 +27,7 @@ create table if not exists public.profiles (
 -- 3. Grievances
 create table if not exists public.grievances (
     id uuid primary key default gen_random_uuid(),
-    tracking_code text not null unique default ('GRV-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))),
+    tracking_code text not null unique default ('GRV-' || to_char(now() at time zone 'UTC', 'YYYYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16))),
     citizen_id uuid not null references public.profiles (id) on delete cascade,
     department_id uuid references public.departments (id) on delete set null,
     title text not null,

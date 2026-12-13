@@ -9,7 +9,8 @@ router = APIRouter(prefix="/departments", tags=["Departments"])
 DEFAULT_DEPARTMENTS = [
     {"code": "WATER", "name": "Water Supply", "description": "Drinking water pipelines, leaks, contamination, and supply schedules"},
     {"code": "ELEC", "name": "Electricity", "description": "Power outages, street lights, transformers, and electrical hazards"},
-    {"code": "ROADS", "name": "Road & Transportation", "description": "Potholes, traffic signals, road damage, and public transit issues"},
+    {"code": "PWD", "name": "Public Works", "description": "Road damage, potholes, bridges, footpaths, and civic infrastructure"},
+    {"code": "TRANS", "name": "Transportation", "description": "Public buses, traffic signals, transit routes, and bus shelters"},
     {"code": "SANIT", "name": "Sanitation", "description": "Garbage collection, drainage blockages, and public cleanliness"},
     {"code": "HEALTH", "name": "Healthcare", "description": "Municipal hospitals, clinics, vector control, and health hazards"},
     {"code": "EDU", "name": "Education", "description": "Public schools, classrooms, scholarships, and educational facilities"},
@@ -22,10 +23,11 @@ DEFAULT_DEPARTMENTS = [
 def list_departments(supabase: Client = Depends(get_supabase_admin)) -> list[dict]:
     """List all public departments available for grievance routing."""
     result = supabase.table("departments").select("id, code, name, description").order("name").execute()
-    if result.data:
-        return result.data
+    existing_codes = {row.get("code") for row in (result.data or [])}
+    missing = [dept for dept in DEFAULT_DEPARTMENTS if dept["code"] not in existing_codes]
 
-    # Seed default departments automatically if the table is empty
-    supabase.table("departments").upsert(DEFAULT_DEPARTMENTS, on_conflict="code").execute()
-    seeded = supabase.table("departments").select("id, code, name, description").order("name").execute()
-    return seeded.data or []
+    if missing:
+        supabase.table("departments").upsert(missing, on_conflict="code").execute()
+        result = supabase.table("departments").select("id, code, name, description").order("name").execute()
+
+    return result.data or []

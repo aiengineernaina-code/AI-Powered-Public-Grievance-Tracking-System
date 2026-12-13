@@ -1,4 +1,4 @@
--- Step 3: AI Classification metadata, Critical priority, and 8-category departments
+-- Step 3: AI Classification metadata, Critical priority, and aligned departments
 
 -- 1. Allow 'critical' priority alongside existing values
 alter table public.grievances
@@ -18,12 +18,13 @@ alter table public.grievances
     add column if not exists ai_overridden_by uuid references public.profiles (id) on delete set null,
     add column if not exists ai_overridden_at timestamptz;
 
--- 3. Align seeded departments with the 8 AI classification categories
+-- 3. Ensure all grievance departments exist
 insert into public.departments (code, name, description)
 values
     ('WATER', 'Water Supply', 'Drinking water pipelines, leaks, contamination, and supply schedules'),
     ('ELEC', 'Electricity', 'Power outages, street lights, transformers, and electrical hazards'),
-    ('ROADS', 'Road & Transportation', 'Potholes, traffic signals, road damage, and public transit issues'),
+    ('PWD', 'Public Works', 'Road damage, potholes, bridges, footpaths, and civic infrastructure'),
+    ('TRANS', 'Transportation', 'Public buses, traffic signals, transit routes, and bus shelters'),
     ('SANIT', 'Sanitation', 'Garbage collection, drainage blockages, and public cleanliness'),
     ('HEALTH', 'Healthcare', 'Municipal hospitals, clinics, vector control, and health hazards'),
     ('EDU', 'Education', 'Public schools, classrooms, scholarships, and educational facilities'),

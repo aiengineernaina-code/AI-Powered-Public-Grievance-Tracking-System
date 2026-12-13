@@ -6,6 +6,8 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import "./index.css";
 
+document.documentElement.removeAttribute("data-theme");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

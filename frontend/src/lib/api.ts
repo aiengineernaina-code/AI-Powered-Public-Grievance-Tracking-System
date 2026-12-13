@@ -1,13 +1,20 @@
 import type {
+  AdminAnalytics,
+  AdminGrievance,
+  AdminStats,
+  CitizenRecord,
   ClassificationPreview,
   Department,
   Grievance,
   GrievanceAICorrectionPayload,
   GrievanceCreatePayload,
   GrievanceDetail,
+  GrievancePriority,
   GrievanceStatus,
+  GrievanceStatusUpdatePayload,
   GrievanceTrackResult,
   GrievanceUpdatePayload,
+  PublicPortalStats,
   UserRole,
 } from "../types/grievance";
 
@@ -48,14 +55,10 @@ export async function checkEmailExists(email: string): Promise<boolean | null> {
 
 export async function getCurrentUserProfile(
   accessToken: string
-): Promise<{ id: string; email: string; role: UserRole } | null> {
-  try {
-    return await request<{ id: string; email: string; role: UserRole }>("/auth/me", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-  } catch {
-    return null;
-  }
+): Promise<{ id: string; email: string; role: UserRole }> {
+  return request<{ id: string; email: string; role: UserRole }>("/auth/me", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
 }
 
 export function listDepartments(): Promise<Department[]> {
@@ -140,6 +143,18 @@ export function correctGrievanceClassification(
   });
 }
 
+export function updateGrievanceStatus(
+  accessToken: string,
+  grievanceId: string,
+  payload: GrievanceStatusUpdatePayload
+): Promise<Grievance> {
+  return request<Grievance>(`/grievances/${encodeURIComponent(grievanceId)}/status`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  });
+}
+
 export function deleteGrievance(
   accessToken: string,
   grievanceId: string
@@ -151,4 +166,117 @@ export function deleteGrievance(
       headers: { Authorization: `Bearer ${accessToken}` },
     }
   );
+}
+
+export function getPublicPortalStats(): Promise<PublicPortalStats> {
+  return request<PublicPortalStats>("/public/stats");
+}
+
+export function getAdminStats(accessToken: string): Promise<AdminStats> {
+  return request<AdminStats>("/admin/stats", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function listAdminGrievances(
+  accessToken: string,
+  filters?: {
+    search?: string;
+    department_id?: string;
+    category?: string;
+    priority?: GrievancePriority | "";
+    status?: GrievanceStatus | "";
+    sort?: "newest" | "oldest" | "priority";
+  }
+): Promise<AdminGrievance[]> {
+  const params = new URLSearchParams();
+  if (filters?.search?.trim()) params.set("search", filters.search.trim());
+  if (filters?.department_id) params.set("department_id", filters.department_id);
+  if (filters?.category) params.set("category", filters.category);
+  if (filters?.priority) params.set("priority", filters.priority);
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.sort) params.set("sort", filters.sort);
+  const qs = params.toString();
+  return request<AdminGrievance[]>(`/admin/grievances${qs ? `?${qs}` : ""}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function getAdminAnalytics(
+  accessToken: string,
+  dates?: { start_date?: string; end_date?: string }
+): Promise<AdminAnalytics> {
+  const params = new URLSearchParams();
+  if (dates?.start_date) params.set("start_date", dates.start_date);
+  if (dates?.end_date) params.set("end_date", dates.end_date);
+  const qs = params.toString();
+  return request<AdminAnalytics>(`/admin/analytics${qs ? `?${qs}` : ""}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function listAdminCitizens(accessToken: string): Promise<CitizenRecord[]> {
+  return request<CitizenRecord[]>("/admin/citizens", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function createDepartment(
+  accessToken: string,
+  payload: { code: string; name: string; description?: string }
+): Promise<Department> {
+  return request<Department>("/admin/departments", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateDepartment(
+  accessToken: string,
+  deptId: string,
+  payload: { name?: string; description?: string }
+): Promise<Department> {
+  return request<Department>(`/admin/departments/${encodeURIComponent(deptId)}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDepartment(
+  accessToken: string,
+  deptId: string
+): Promise<{ message: string; id: string }> {
+  return request<{ message: string; id: string }>(
+    `/admin/departments/${encodeURIComponent(deptId)}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+}
+
+export function registerAdminAccount(
+  accessToken: string,
+  payload: {
+    full_name: string;
+    email: string;
+    password: string;
+    role: "admin" | "department_staff";
+    department_id?: string | null;
+  }
+): Promise<{
+  id: string;
+  email: string;
+  full_name: string;
+  role: "admin" | "department_staff";
+  department_id: string | null;
+  message: string;
+}> {
+  return request("/admin/register", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  });
 }
