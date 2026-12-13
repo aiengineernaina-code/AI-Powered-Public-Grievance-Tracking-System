@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import datetime
+import logging
 from typing import Any, Literal
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from app.core.supabase import get_supabase_admin, require_admin, require_strict_
 from app.schemas.grievance import DepartmentResponse, GrievancePriority, GrievanceStatus
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
+logger = logging.getLogger(__name__)
 
 PRIORITY_RANK = {"critical": 4, "urgent": 4, "high": 3, "medium": 2, "low": 1}
 
@@ -27,9 +29,9 @@ class DepartmentUpdate(BaseModel):
 
 
 class AdminRegisterRequest(BaseModel):
-    full_name: str = Field(..., min_length=2, max_length=120)
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
     role: Literal["admin", "department_staff"] = "admin"
     department_id: str | None = None
 
@@ -347,7 +349,7 @@ def register_admin_account(
 ) -> dict[str, Any]:
     """Register a new administrator or department staff account (Admin only)."""
     email = payload.email.strip().lower()
-    full_name = payload.full_name.strip()
+    full_name = payload.full_name.strip() if payload.full_name else ""
     dept_id = _validate_uuid(payload.department_id, "department ID") if payload.department_id else None
     if dept_id:
         dept_check = supabase.table("departments").select("id").eq("id", dept_id).limit(1).execute()
@@ -357,11 +359,48 @@ def register_admin_account(
                 detail="Selected department does not exist.",
             )
 
-    existing = supabase.table("profiles").select("id").ilike("email", email).limit(1).execute()
+    existing = supabase.table("profiles").select("id, full_name, role, department_id").ilike("email", email).limit(1).execute()
     if existing.data:
+        # Allow a full administrator to repair accounts created before role
+        # persistence was verified. This never changes the account password.
+        existing_id = existing.data[0]["id"]
+        repaired_profile = (
+            supabase.table("profiles")
+            .update({"role": payload.role, "department_id": dept_id if payload.role == "department_staff" else None})
+            .eq("id", existing_id)
+            .execute()
+        )
+        if not repaired_profile.data or repaired_profile.data[0].get("role") != payload.role:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Could not update the existing account role. Check the profiles table and backend logs.",
+            )
+        try:
+            supabase.auth.admin.update_user_by_id(
+                existing_id,
+                {"app_metadata": {"role": payload.role, "department_id": dept_id}},
+            )
+        except Exception:
+            # The profiles row remains authoritative for authorization.
+            logger.exception("Could not synchronize app metadata for profile %s", existing_id)
+        return {
+            "id": existing_id,
+            "email": email,
+            "full_name": existing.data[0].get("full_name") or full_name,
+            "role": payload.role,
+            "department_id": dept_id if payload.role == "department_staff" else None,
+            "message": "Existing account role updated successfully. Its password was not changed.",
+        }
+
+    if len(full_name) < 2:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Full name is required when creating a new account.",
+        )
+    if not payload.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is required when creating a new account.",
         )
 
     try:
@@ -371,6 +410,8 @@ def register_admin_account(
                 "password": payload.password,
                 "email_confirm": True,
                 "user_metadata": {"full_name": full_name},
+                # app_metadata is server-managed; unlike user_metadata, users cannot edit it.
+                "app_metadata": {"role": payload.role, "department_id": dept_id},
             }
         )
     except Exception as exc:
@@ -396,7 +437,20 @@ def register_admin_account(
         profile_row["department_id"] = dept_id
 
     try:
-        supabase.table("profiles").upsert(profile_row).execute()
+        profile_result = supabase.table("profiles").upsert(profile_row, on_conflict="id").execute()
+        saved_profile = profile_result.data[0] if profile_result.data else None
+        if not saved_profile or saved_profile.get("role") != payload.role:
+            # The auth trigger may have inserted a citizen profile before this upsert.
+            # Explicitly update it and verify that the intended role was persisted.
+            corrected = (
+                supabase.table("profiles")
+                .update(profile_row)
+                .eq("id", user.id)
+                .execute()
+            )
+            saved_profile = corrected.data[0] if corrected.data else None
+        if not saved_profile or saved_profile.get("role") != payload.role:
+            raise RuntimeError("The administrator profile role was not persisted.")
     except Exception as exc:
         try:
             supabase.auth.admin.delete_user(user.id)

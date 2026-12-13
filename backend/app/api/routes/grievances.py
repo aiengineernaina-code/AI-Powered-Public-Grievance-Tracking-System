@@ -331,25 +331,14 @@ def create_grievance(
     """Submit a new grievance, generate a unique tracking ID, and log initial status."""
     ai_result = classify_grievance(payload.title, payload.description)
 
-    department_id = payload.department_id
-    if department_id is not None:
-        valid_dept_id = _validate_uuid(department_id, "department ID")
-        dept_check = supabase.table("departments").select("id").eq("id", valid_dept_id).limit(1).execute()
-        if not dept_check.data:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Selected department does not exist.",
-            )
-        department_id = valid_dept_id
-    else:
-        dept_result = (
-            supabase.table("departments")
-            .select("id")
-            .eq("code", ai_result.department_code)
-            .limit(1)
-            .execute()
-        )
-        department_id = dept_result.data[0]["id"] if dept_result.data else None
+    dept_result = (
+        supabase.table("departments")
+        .select("id")
+        .eq("code", ai_result.department_code)
+        .limit(1)
+        .execute()
+    )
+    department_id = dept_result.data[0]["id"] if dept_result.data else None
 
     tracking_code = _generate_tracking_code()
     record = {
@@ -358,7 +347,7 @@ def create_grievance(
         "department_id": department_id,
         "title": payload.title,
         "description": payload.description,
-        "category": payload.category,
+        "category": ai_result.category,
         "ai_category": ai_result.category,
         "ai_priority": ai_result.priority,
         "ai_confidence": ai_result.confidence,
@@ -366,7 +355,7 @@ def create_grievance(
         "ai_suggested_department": ai_result.suggested_department,
         "ai_model": ai_result.model_used,
         "ai_used_fallback": ai_result.used_fallback,
-        "priority": payload.priority,
+        "priority": ai_result.priority,
         "status": "submitted",
         "location": payload.location,
         "attachment_url": payload.attachment_url,
@@ -416,10 +405,43 @@ def update_grievance_details(
         )
 
     updates = payload.model_dump(exclude_unset=True)
+    if current_user["role"] == "citizen":
+        # Classification and assignment are controlled by AI/admins, not citizen edits.
+        for field in ("category", "priority", "department_id"):
+            updates.pop(field, None)
     if not updates:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No fields provided to update.",
+        )
+
+    if "title" in updates or "description" in updates:
+        ai_result = classify_grievance(
+            updates.get("title", existing["title"]),
+            updates.get("description", existing["description"]),
+        )
+        dept_result = (
+            supabase.table("departments")
+            .select("id")
+            .eq("code", ai_result.department_code)
+            .limit(1)
+            .execute()
+        )
+        updates.update(
+            {
+                "category": ai_result.category,
+                "ai_category": ai_result.category,
+                "priority": ai_result.priority,
+                "ai_priority": ai_result.priority,
+                "ai_confidence": ai_result.confidence,
+                "ai_summary": ai_result.summary,
+                "ai_suggested_department": ai_result.suggested_department,
+                "ai_model": ai_result.model_used,
+                "ai_used_fallback": ai_result.used_fallback,
+                "department_id": dept_result.data[0]["id"] if dept_result.data else None,
+                "ai_overridden_by": None,
+                "ai_overridden_at": None,
+            }
         )
 
     if "department_id" in updates and updates["department_id"] is not None:
@@ -501,25 +523,32 @@ def correct_ai_classification(
     }
     if payload.category is not None:
         updates["category"] = payload.category.strip()
+        updates["ai_category"] = payload.category.strip()
     if payload.priority is not None:
         updates["priority"] = payload.priority
+        updates["ai_priority"] = payload.priority
     if payload.ai_summary is not None:
         updates["ai_summary"] = payload.ai_summary.strip()
-    if payload.department_id is not None:
-        valid_dept_id = _validate_uuid(payload.department_id, "department ID")
-        dept_check = supabase.table("departments").select("id").eq("id", valid_dept_id).limit(1).execute()
-        if not dept_check.data:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Selected department does not exist.",
-            )
-        updates["department_id"] = valid_dept_id
+    if "department_id" in payload.model_fields_set:
+        if payload.department_id is None:
+            updates["department_id"] = None
+            updates["ai_suggested_department"] = "Unassigned"
+        else:
+            valid_dept_id = _validate_uuid(payload.department_id, "department ID")
+            dept_check = supabase.table("departments").select("id, name").eq("id", valid_dept_id).limit(1).execute()
+            if not dept_check.data:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Selected department does not exist.",
+                )
+            updates["department_id"] = valid_dept_id
+            updates["ai_suggested_department"] = dept_check.data[0]["name"]
 
     try:
         result = supabase.table("grievances").update(updates).eq("id", valid_id).execute()
     except APIError as exc:
         if getattr(exc, "code", None) == "42703":
-            for col in ("ai_overridden_by", "ai_overridden_at", "ai_summary"):
+            for col in ("ai_overridden_by", "ai_overridden_at", "ai_summary", "ai_category", "ai_priority", "ai_suggested_department"):
                 updates.pop(col, None)
             result = supabase.table("grievances").update(updates).eq("id", valid_id).execute()
         else:

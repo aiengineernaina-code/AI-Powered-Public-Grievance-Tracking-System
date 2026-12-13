@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -6,6 +7,7 @@ from supabase import Client, create_client
 from app.core.config import Settings, get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 def get_supabase_admin(settings: Settings = Depends(get_settings)) -> Client:
@@ -45,23 +47,36 @@ def get_current_user(
             detail="Invalid authentication token.",
         )
 
-    profile_result = (
-        supabase.table("profiles")
-        .select("id, full_name, email, role, department_id")
-        .eq("id", user.id)
-        .limit(1)
-        .execute()
-    )
+    try:
+        profile_result = (
+            supabase.table("profiles")
+            .select("id, full_name, email, role, department_id")
+            .eq("id", user.id)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.exception("Unable to read the authenticated user's profile role")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to verify your account role from the profiles table. Check the backend connection and database schema.",
+        ) from exc
     if profile_result.data:
         profile = profile_result.data[0]
     else:
         # Ensure a profile row exists so grievance foreign keys never fail
         metadata = getattr(user, "user_metadata", None) or {}
+        app_metadata = getattr(user, "app_metadata", None) or {}
+        trusted_role = app_metadata.get("role")
+        if trusted_role not in ("admin", "department_staff"):
+            trusted_role = "citizen"
         new_profile = {
             "id": user.id,
             "full_name": metadata.get("full_name", "") or "",
             "email": user.email,
             "phone": metadata.get("phone") or None,
+            "role": trusted_role,
+            "department_id": app_metadata.get("department_id") if trusted_role == "department_staff" else None,
         }
         inserted = supabase.table("profiles").upsert(new_profile).execute()
         profile = inserted.data[0] if inserted.data else {"id": user.id, "role": "citizen"}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   Calendar,
+  BrainCircuit,
   Edit3,
   Eye,
   FilePlus2,
@@ -9,38 +10,32 @@ import {
   Folder,
   MapPin,
   Search,
+  Sparkles,
   Trash2,
+  UploadCloud,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import {
   deleteGrievance,
+  classifyGrievance,
   getGrievanceById,
   listDepartments,
   listGrievances,
   updateGrievance,
+  uploadGrievanceAttachment,
 } from "../lib/api";
 import type {
   Department,
   Grievance,
   GrievanceDetail,
-  GrievancePriority,
   GrievanceStatus,
+  ClassificationPreview,
 } from "../types/grievance";
 
-const CATEGORIES = [
-  "Water Supply",
-  "Electricity",
-  "Public Works",
-  "Transportation",
-  "Sanitation",
-  "Healthcare",
-  "Education",
-  "Public Safety",
-  "Other",
-];
-
 const EDITABLE_STATUSES = new Set<GrievanceStatus>(["submitted", "under_review"]);
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIME_OR_EXT = /\.(jpg|jpeg|png|webp|pdf|doc|docx)$/i;
 const TIMELINE_STEPS: { key: GrievanceStatus; label: string }[] = [
   { key: "submitted", label: "Submitted" },
   { key: "under_review", label: "Under Review" },
@@ -63,11 +58,19 @@ export function GrievancesPage() {
   const [editing, setEditing] = useState<Grievance | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [editCategory, setEditCategory] = useState("");
   const [editLocation, setEditLocation] = useState("");
-  const [editDepartmentId, setEditDepartmentId] = useState("");
-  const [editPriority, setEditPriority] = useState<GrievancePriority>("medium");
+  const [editFile, setEditFile] = useState<File | null>(null);
+  const [editPreviewUrl, setEditPreviewUrl] = useState<string | null>(null);
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
+  const [editAiPreview, setEditAiPreview] = useState<ClassificationPreview | null>(null);
+  const [classifyingEdit, setClassifyingEdit] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl);
+    };
+  }, [editPreviewUrl]);
 
   const fetchGrievances = useCallback(async () => {
     if (!session?.access_token) return;
@@ -109,10 +112,45 @@ export function GrievancesPage() {
     setEditing(item);
     setEditTitle(item.title);
     setEditDescription(item.description);
-    setEditCategory(item.category);
     setEditLocation(item.location ?? "");
-    setEditDepartmentId(item.department_id ?? "");
-    setEditPriority(item.priority);
+    setEditFile(null);
+    setEditPreviewUrl(null);
+    setRemoveExistingAttachment(false);
+    setEditAiPreview(null);
+  }
+
+  function handleEditFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0] ?? null;
+    if (!selected) return;
+    if (!ALLOWED_MIME_OR_EXT.test(selected.name)) {
+      showError("Unsupported file type. Choose JPG, PNG, WEBP, PDF, DOC, or DOCX.");
+      event.target.value = "";
+      return;
+    }
+    if (selected.size > MAX_FILE_BYTES) {
+      showError("Attachment must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl);
+    setEditFile(selected);
+    setEditPreviewUrl(selected.type.startsWith("image/") ? URL.createObjectURL(selected) : null);
+    setRemoveExistingAttachment(false);
+  }
+
+  async function handleClassifyEdit() {
+    if (editTitle.trim().length < 3 || editDescription.trim().length < 10) {
+      showError("Enter a title (min 3 chars) and description (min 10 chars) to run AI classification.");
+      return;
+    }
+    setClassifyingEdit(true);
+    try {
+      setEditAiPreview(await classifyGrievance(editTitle.trim(), editDescription.trim()));
+    } catch (err) {
+      showError(err instanceof Error ? err.message : "Could not run AI classification.");
+    } finally {
+      setClassifyingEdit(false);
+    }
   }
 
   async function handleSaveEdit(event: FormEvent) {
@@ -134,15 +172,20 @@ export function GrievancesPage() {
 
     setSavingEdit(true);
     try {
+      let attachmentUrl = editing.attachment_url;
+      if (editFile) {
+        const uploaded = await uploadGrievanceAttachment(session.access_token, editFile);
+        attachmentUrl = uploaded.attachment_url;
+      } else if (removeExistingAttachment) {
+        attachmentUrl = null;
+      }
       await updateGrievance(session.access_token, editing.id, {
         title: editTitle.trim(),
         description: editDescription.trim(),
-        category: editCategory,
         location: editLocation.trim(),
-        department_id: editDepartmentId || null,
-        priority: editPriority,
+        attachment_url: attachmentUrl,
       });
-      showSuccess("Grievance updated successfully.");
+      showSuccess("Grievance updated. AI classification was refreshed from the revised complaint.");
       setEditing(null);
       await fetchGrievances();
     } catch (err) {
@@ -417,84 +460,69 @@ export function GrievancesPage() {
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>Edit Grievance ({editing.tracking_code})</h2>
             <form onSubmit={handleSaveEdit} noValidate>
-              <div className="form-group">
-                <label htmlFor="edit-title">Complaint Title</label>
-                <input
-                  id="edit-title"
-                  type="text"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  required
-                />
+              <div className="form-section-card">
+                <h3 className="form-section-title"><FileText size={16} /> Complaint Information</h3>
+                <div className="form-group">
+                  <label htmlFor="edit-title">Complaint Title *</label>
+                  <input id="edit-title" type="text" value={editTitle} onChange={(e) => { setEditTitle(e.target.value); setEditAiPreview(null); }} maxLength={200} required />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="edit-description">Detailed Description *</label>
+                  <textarea id="edit-description" rows={4} value={editDescription} onChange={(e) => { setEditDescription(e.target.value); setEditAiPreview(null); }} maxLength={5000} required />
+                </div>
               </div>
 
-              <div className="form-group">
-                <label htmlFor="edit-description">Detailed Description</label>
-                <textarea
-                  id="edit-description"
-                  rows={4}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  required
-                />
+              <div className="form-section-card">
+                <h3 className="form-section-title"><MapPin size={16} /> Location Information</h3>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label htmlFor="edit-location">Location / Address *</label>
+                  <input id="edit-location" type="text" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={255} required />
+                </div>
               </div>
 
-              <div className="form-grid">
-                <div className="form-group">
-                  <label htmlFor="edit-category">Category</label>
-                  <select
-                    id="edit-category"
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+              <div className="form-section-card">
+                <h3 className="form-section-title"><UploadCloud size={16} /> Supporting Documents (Optional)</h3>
+                {editing.attachment_url && !removeExistingAttachment && (
+                  <div className="file-chip">
+                    <a className="text-link" href={editing.attachment_url} target="_blank" rel="noreferrer">View current attachment</a>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRemoveExistingAttachment(true)}>
+                      <Trash2 size={14} /> Remove
+                    </button>
+                  </div>
+                )}
+                {removeExistingAttachment && <p className="card-subtitle">The current attachment will be removed when you save.</p>}
+                <div className="dropzone">
+                  <div className="dropzone-info"><UploadCloud size={20} /><span>Attach JPG, PNG, WEBP, PDF, DOC, or DOCX (max 5 MB)</span></div>
+                  <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx" onChange={handleEditFileChange} />
                 </div>
+                {editFile && (
+                  <div className="file-chip">
+                    <span>Selected: <strong>{editFile.name}</strong> ({Math.ceil(editFile.size / 1024)} KB)</span>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl); setEditPreviewUrl(null); setEditFile(null); }}>
+                      <Trash2 size={14} /> Remove
+                    </button>
+                  </div>
+                )}
+                {editPreviewUrl && <img src={editPreviewUrl} alt="New attachment preview" className="image-preview-thumb" />}
+              </div>
 
-                <div className="form-group">
-                  <label htmlFor="edit-department">Department</label>
-                  <select
-                    id="edit-department"
-                    value={editDepartmentId}
-                    onChange={(e) => setEditDepartmentId(e.target.value)}
-                  >
-                    <option value="">Unassigned</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="edit-priority">Priority</label>
-                  <select
-                    id="edit-priority"
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(e.target.value as GrievancePriority)}
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="edit-location">Location</label>
-                  <input
-                    id="edit-location"
-                    type="text"
-                    value={editLocation}
-                    onChange={(e) => setEditLocation(e.target.value)}
-                    required
-                  />
-                </div>
+              <div className="form-section-card">
+                <h3 className="form-section-title"><BrainCircuit size={16} /> AI Classification</h3>
+                <p className="card-subtitle">AI classification is refreshed automatically when you save changes to the title or description.</p>
+                {editAiPreview && (
+                  <div className="ai-preview-card" style={{ marginTop: 0 }}>
+                    <div className="ai-preview-header"><strong>Updated prediction preview</strong><span className="badge">Confidence: {Math.round(editAiPreview.confidence * 100)}%</span></div>
+                    <div className="grievance-meta" style={{ marginTop: "0.5rem" }}>
+                      <span>Category: {editAiPreview.category}</span>
+                      <span>Department: {editAiPreview.suggested_department}</span>
+                      <span>Priority: {editAiPreview.priority}</span>
+                    </div>
+                    <p style={{ margin: "0.5rem 0 0" }}><strong>Summary:</strong> {editAiPreview.summary}</p>
+                  </div>
+                )}
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleClassifyEdit()} disabled={classifyingEdit}>
+                  <Sparkles size={15} /> {classifyingEdit ? "Analyzing..." : "Preview AI Classification"}
+                </button>
               </div>
 
               <div className="form-actions">
@@ -505,7 +533,7 @@ export function GrievancesPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn" disabled={savingEdit}>
+                <button type="submit" className="btn" disabled={savingEdit || classifyingEdit}>
                   {savingEdit ? "Saving..." : "Save Changes"}
                 </button>
               </div>

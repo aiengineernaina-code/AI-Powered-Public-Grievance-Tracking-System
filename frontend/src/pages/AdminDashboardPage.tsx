@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -13,6 +13,7 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Pencil,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -75,10 +76,16 @@ const CATEGORIES = [
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, session, role, signOut } = useAuth();
   const { showError, showSuccess } = useToast();
 
-  const [section, setSection] = useState<AdminSection>("dashboard");
+  const [section, setSection] = useState<AdminSection>(() => {
+    const requested = new URLSearchParams(location.search).get("section") as AdminSection | null;
+    return requested && ["all", "pending", "in_progress", "resolved", "rejected", "departments", "citizens", "analytics", "profile"].includes(requested)
+      ? requested
+      : "dashboard";
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -108,6 +115,7 @@ export function AdminDashboardPage() {
   const [editDeptId, setEditDeptId] = useState("");
   const [editPriority, setEditPriority] = useState<GrievancePriority>("medium");
   const [editCategory, setEditCategory] = useState("");
+  const [editingAiResults, setEditingAiResults] = useState(false);
   const [statusNote, setStatusNote] = useState("");
   const [savingUpdate, setSavingUpdate] = useState(false);
 
@@ -118,6 +126,13 @@ export function AdminDashboardPage() {
   const [editingDept, setEditingDept] = useState<Department | null>(null);
 
   const token = session?.access_token ?? "";
+
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get("section") as AdminSection | null;
+    setSection(requested && ["all", "pending", "in_progress", "resolved", "rejected", "departments", "citizens", "analytics", "profile"].includes(requested)
+      ? requested
+      : "dashboard");
+  }, [location.search]);
 
   const loadCoreData = useCallback(async () => {
     if (!token) return;
@@ -181,8 +196,9 @@ export function AdminDashboardPage() {
     setSelectedGrievance(item);
     setEditStatus(item.status);
     setEditDeptId(item.department_id ?? "");
-    setEditPriority(item.priority);
-    setEditCategory(item.category);
+    setEditPriority(item.ai_priority ?? item.priority);
+    setEditCategory(item.ai_category ?? item.category);
+    setEditingAiResults(false);
     setStatusNote("");
     if (token) {
       try {
@@ -202,18 +218,27 @@ export function AdminDashboardPage() {
     try {
       await updateGrievanceStatus(token, selectedGrievance.id, {
         status: editStatus,
-        department_id: editDeptId || null,
-        priority: editPriority,
         comment: statusNote.trim() || undefined,
       });
 
-      if (editCategory !== selectedGrievance.category) {
-        await correctGrievanceClassification(token, selectedGrievance.id, {
-          category: editCategory,
-          priority: editPriority,
-          department_id: editDeptId || null,
-          comment: statusNote.trim() || "Admin updated category classification.",
-        });
+      const correction: {
+        category?: string;
+        priority?: GrievancePriority;
+        department_id?: string | null;
+        comment?: string;
+      } = {};
+      if (editCategory !== (selectedGrievance.ai_category ?? selectedGrievance.category)) {
+        correction.category = editCategory;
+      }
+      if (editPriority !== (selectedGrievance.ai_priority ?? selectedGrievance.priority)) {
+        correction.priority = editPriority;
+      }
+      if (editDeptId !== (selectedGrievance.department_id ?? "")) {
+        correction.department_id = editDeptId || null;
+      }
+      if (Object.keys(correction).length > 0) {
+        correction.comment = statusNote.trim() || "Administrator corrected AI triage results.";
+        await correctGrievanceClassification(token, selectedGrievance.id, correction);
       }
 
       showSuccess(`Updated grievance ${selectedGrievance.tracking_code}.`);
@@ -494,7 +519,7 @@ export function AdminDashboardPage() {
                 <div className="skeleton-line" style={{ height: "90px" }} />
               ) : (
                 <div className="table-wrap">
-                  <table className="data-table">
+                  <table className="data-table admin-recent-table">
                     <thead>
                       <tr>
                         <th>Tracking ID</th>
@@ -511,7 +536,7 @@ export function AdminDashboardPage() {
                         <tr key={item.id}>
                           <td><code className="tracking-chip">{item.tracking_code}</code></td>
                           <td><strong>{item.title}</strong></td>
-                          <td>{item.citizen_name || item.citizen_email}</td>
+                          <td title={item.citizen_name || item.citizen_email}>{item.citizen_name || item.citizen_email}</td>
                           <td>{item.department_name ?? item.category}</td>
                           <td><span className={`badge priority-${item.priority}`}>{item.priority}</span></td>
                           <td><span className={`badge status-${item.status}`}>{item.status.replace("_", " ")}</span></td>
@@ -547,7 +572,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="filter-bar">
+              <div className={`filter-bar admin-filter-bar ${section === "all" ? "has-status-filter" : ""}`}>
               <div className="filter-search-wrap">
                 <Search size={16} className="input-icon" />
                 <input
@@ -608,7 +633,7 @@ export function AdminDashboardPage() {
               <div className="empty-state">No grievances match the selected filters.</div>
             ) : (
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table admin-grievance-table">
                   <thead>
                     <tr>
                       <th>Tracking ID</th>
@@ -627,7 +652,7 @@ export function AdminDashboardPage() {
                       <tr key={item.id}>
                         <td><code className="tracking-chip">{item.tracking_code}</code></td>
                         <td><strong>{item.title}</strong></td>
-                        <td>{item.citizen_name || item.citizen_email}</td>
+                        <td title={item.citizen_name || item.citizen_email}>{item.citizen_name || item.citizen_email}</td>
                         <td>{item.category}</td>
                         <td>{item.department_name ?? "Unassigned"}</td>
                         <td><span className={`badge priority-${item.priority}`}>{item.priority}</span></td>
@@ -970,19 +995,45 @@ export function AdminDashboardPage() {
               {selectedGrievance.location && <span>Location: {selectedGrievance.location}</span>}
             </div>
 
-            {(selectedGrievance.ai_summary || selectedGrievance.ai_category) && (
+            {(selectedGrievance.ai_summary ||
+              selectedGrievance.ai_category ||
+              selectedGrievance.ai_suggested_department ||
+              selectedGrievance.ai_priority) && (
               <div className="ai-preview-card" style={{ marginBottom: "1rem" }}>
                 <strong style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-                  <BrainCircuit size={15} /> AI Classification
+                  <BrainCircuit size={15} /> AI Triage Report
                 </strong>
                 {selectedGrievance.ai_summary && (
-                  <p style={{ margin: "0.35rem 0 0" }}>{selectedGrievance.ai_summary}</p>
+                  <p className="admin-ai-summary">
+                    <strong>Summary:</strong> {selectedGrievance.ai_summary}
+                  </p>
                 )}
-                <div className="grievance-meta" style={{ marginTop: "0.4rem" }}>
+                <div className="grievance-meta admin-ai-meta">
                   {selectedGrievance.ai_category && <span>Category: {selectedGrievance.ai_category}</span>}
+                  <span>
+                    AI Department: {selectedGrievance.ai_suggested_department ?? selectedGrievance.department_name ?? "Unassigned"}
+                  </span>
+                  <span>
+                    AI Priority: {selectedGrievance.ai_priority ?? selectedGrievance.priority}
+                  </span>
                   {typeof selectedGrievance.ai_confidence === "number" && (
-                    <span>Confidence: {Math.round(selectedGrievance.ai_confidence * 100)}%</span>
+                    <span>AI Confidence: {Math.round(selectedGrievance.ai_confidence * 100)}%</span>
                   )}
+                </div>
+                <div className="admin-ai-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      if (editingAiResults && selectedGrievance) {
+                        setEditCategory(selectedGrievance.ai_category ?? selectedGrievance.category);
+                        setEditPriority(selectedGrievance.ai_priority ?? selectedGrievance.priority);
+                      }
+                      setEditingAiResults((editing) => !editing);
+                    }}
+                  >
+                    <Pencil size={14} /> {editingAiResults ? "Cancel AI Edit" : "Edit AI Results"}
+                  </button>
                 </div>
               </div>
             )}
@@ -1000,9 +1051,9 @@ export function AdminDashboardPage() {
               </p>
             )}
 
-            <form onSubmit={handleSaveGrievanceChanges} className="form-section-card">
-              <h3 className="form-section-title">Update Status, Department &amp; Remarks</h3>
-              <div className="form-grid">
+            <form onSubmit={handleSaveGrievanceChanges} className="form-section-card admin-update-form">
+              <h3 className="form-section-title">Update Grievance</h3>
+              <div className="form-grid admin-update-grid">
                 <div className="form-group">
                   <label htmlFor="m-status">Status</label>
                   <select
@@ -1018,45 +1069,35 @@ export function AdminDashboardPage() {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label htmlFor="m-dept">Assign Department</label>
-                  <select
-                    id="m-dept"
-                    value={editDeptId}
-                    onChange={(e) => setEditDeptId(e.target.value)}
-                  >
+                  <label htmlFor="m-dept">Department</label>
+                  <select id="m-dept" value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
                     <option value="">Unassigned</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
-                <div className="form-group">
-                  <label htmlFor="m-cat">Category</label>
-                  <select
-                    id="m-cat"
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="m-prio">Priority</label>
-                  <select
-                    id="m-prio"
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(e.target.value as GrievancePriority)}
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical</option>
-                  </select>
-                </div>
+                {editingAiResults && <>
+                  <div className="form-group">
+                    <label htmlFor="m-cat">AI Category</label>
+                    <select id="m-cat" value={editCategory} onChange={(e) => setEditCategory(e.target.value)}>
+                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="m-prio">AI Priority</label>
+                    <select id="m-prio" value={editPriority} onChange={(e) => setEditPriority(e.target.value as GrievancePriority)}>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </div>
+                </>}
               </div>
-              <div className="form-group">
+              {editingAiResults && (
+                <p className="admin-edit-hint">Correct the AI category or priority above. The department can be changed in the Department field.</p>
+              )}
+              <div className="form-group admin-remark-group">
                 <label htmlFor="m-note">Official Remark / Resolution Note</label>
                 <textarea
                   id="m-note"
@@ -1066,7 +1107,7 @@ export function AdminDashboardPage() {
                   placeholder="Enter official remark for the citizen timeline..."
                 />
               </div>
-              <div className="form-actions" style={{ marginTop: "0.75rem", paddingTop: "0.75rem" }}>
+              <div className="form-actions admin-update-actions">
                 <button type="submit" className="btn btn-sm" disabled={savingUpdate}>
                   {savingUpdate ? "Saving..." : "Save Update"}
                 </button>

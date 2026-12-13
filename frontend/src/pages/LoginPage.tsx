@@ -1,21 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Mail, ShieldAlert, User } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Mail } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
 import { PasswordInput } from "../components/PasswordInput";
 import { useToast } from "../context/ToastContext";
-import { checkEmailExists, getCurrentUserProfile } from "../lib/api";
+import { getCurrentUserProfile } from "../lib/api";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
-
-type LoginMode = "user" | "admin";
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { showError, showSuccess } = useToast();
 
-  const initialMode: LoginMode = searchParams.get("role") === "admin" ? "admin" : "user";
-  const [loginMode, setLoginMode] = useState<LoginMode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -53,40 +48,20 @@ export function LoginPage() {
           return;
         }
 
-        if (loginMode === "admin") {
-          showError("Invalid administrator credentials.");
-          return;
-        }
-
-        const exists = await checkEmailExists(trimmedEmail);
-        if (exists === false) {
-          showError("User is not registered. Please register first or try with a different email.");
-        } else if (exists === true) {
-          showError("Incorrect password. Please change your password using Forgot Password.");
-        } else {
-          showError("Invalid login credentials. Please check your email or reset your password.");
-        }
+        showError("Invalid email or password. Please check your credentials or reset your password.");
         return;
       }
 
       const token = data.session?.access_token;
       const profile = token ? await getCurrentUserProfile(token) : null;
-      const isAdminRole = profile?.role === "admin" || profile?.role === "department_staff";
-
-      if (loginMode === "admin") {
-        if (!isAdminRole) {
-          await supabase.auth.signOut();
-          showError("Access denied. Administrator privileges are required for Admin login.");
-          return;
-        }
+      if (profile?.role === "admin" || profile?.role === "department_staff") {
         showSuccess("Signed in to the Administrator Portal.");
         navigate("/admin", { replace: true });
         return;
       }
-
-      if (isAdminRole) {
+      if (profile?.role !== "citizen") {
         await supabase.auth.signOut();
-        showError("Administrator accounts must sign in using the Admin option.");
+        showError("Your account role could not be verified. Please contact an administrator.");
         return;
       }
 
@@ -101,46 +76,9 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <div
-        role="tablist"
-        aria-label="Login account type"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: "0.4rem",
-          padding: "0.3rem",
-          borderRadius: "10px",
-          background: "var(--surface-muted, #f1f5f9)",
-          marginBottom: "1.1rem",
-        }}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={loginMode === "user"}
-          onClick={() => setLoginMode("user")}
-          className={loginMode === "user" ? "btn btn-sm" : "btn btn-secondary btn-sm"}
-          style={{ justifyContent: "center", width: "100%" }}
-        >
-          <User size={15} /> User Login
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={loginMode === "admin"}
-          onClick={() => setLoginMode("admin")}
-          className={loginMode === "admin" ? "btn btn-navy btn-sm" : "btn btn-secondary btn-sm"}
-          style={{ justifyContent: "center", width: "100%" }}
-        >
-          <ShieldAlert size={15} /> Admin Login
-        </button>
-      </div>
-
-      <h1 className="card-title">{loginMode === "admin" ? "Admin Login" : "User Login"}</h1>
+      <h1 className="card-title">Sign In</h1>
       <p className="card-subtitle">
-        {loginMode === "admin"
-          ? "Authorized government & department administrators only."
-          : "Sign in to file and track your public grievances."}
+        Sign in with your account. Your database role determines whether you open the citizen workspace or administrator portal.
       </p>
 
       {!isSupabaseConfigured && (
@@ -153,7 +91,7 @@ export function LoginPage() {
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
           <label htmlFor="login-email">
-            {loginMode === "admin" ? "Admin Email" : "Email Address"}
+            Email Address
           </label>
           <div className="input-with-icon">
             <Mail size={16} className="input-icon" />
@@ -162,7 +100,7 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={loginMode === "admin" ? "admin@civicpulse.gov" : "Enter your email address"}
+              placeholder="Enter your email address"
               autoComplete="email"
               required
             />
@@ -175,40 +113,30 @@ export function LoginPage() {
             id="login-password"
             value={password}
             onChange={setPassword}
-            placeholder={loginMode === "admin" ? "Enter administrator password" : "Enter your password"}
+            placeholder="Enter your password"
             autoComplete="current-password"
             required
           />
         </div>
 
         <div className="auth-links-row" style={{ marginTop: "0.25rem", marginBottom: "1.15rem" }}>
-          {loginMode === "user" ? (
-            <span>
-              New here?{" "}
-              <Link className="text-link" to="/register">
-                Create Account
-              </Link>
-            </span>
-          ) : (
-            <span />
-          )}
+          <span>
+            New here?{" "}
+            <Link className="text-link" to="/register">
+              Create Account
+            </Link>
+          </span>
           <Link className="text-link" to="/forgot-password">
             Forgot password?
           </Link>
         </div>
 
         <button
-          className={`btn btn-full ${loginMode === "admin" ? "btn-navy" : ""}`}
+          className="btn btn-full"
           type="submit"
           disabled={loading || !isSupabaseConfigured}
         >
-          {loading
-            ? loginMode === "admin"
-              ? "Verifying Privileges..."
-              : "Signing In..."
-            : loginMode === "admin"
-              ? "Sign In as Admin"
-              : "Sign In as User"}
+          {loading ? "Signing In..." : "Sign In"}
           {!loading && <ArrowRight size={16} />}
         </button>
       </form>

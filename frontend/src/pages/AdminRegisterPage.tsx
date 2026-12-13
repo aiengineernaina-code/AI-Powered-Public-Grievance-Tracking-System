@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Building2, Mail, ShieldCheck, User, UserPlus } from "lucide-react";
-import { AuthLayout } from "../components/AuthLayout";
+import { ArrowLeft, Building2, Mail, ShieldCheck, User, UserCog, UserPlus } from "lucide-react";
 import { PasswordInput } from "../components/PasswordInput";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -12,6 +11,7 @@ export function AdminRegisterPage() {
   const { session } = useAuth();
   const { showError, showSuccess } = useToast();
 
+  const [action, setAction] = useState<"create" | "repair">("create");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [accountRole, setAccountRole] = useState<"admin" | "department_staff">("admin");
@@ -32,7 +32,7 @@ export function AdminRegisterPage() {
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim().toLowerCase();
 
-    if (trimmedName.length < 2) {
+    if (action === "create" && trimmedName.length < 2) {
       showError("Please enter a valid full name (at least 2 characters).");
       return;
     }
@@ -40,11 +40,11 @@ export function AdminRegisterPage() {
       showError("Please enter a valid administrator email address.");
       return;
     }
-    if (password.length < 8) {
+    if (action === "create" && password.length < 8) {
       showError("Administrator password must be at least 8 characters long.");
       return;
     }
-    if (password !== confirmPassword) {
+    if (action === "create" && password !== confirmPassword) {
       showError("Password and Confirm Password do not match.");
       return;
     }
@@ -56,18 +56,19 @@ export function AdminRegisterPage() {
     setLoading(true);
     try {
       const res = await registerAdminAccount(session.access_token, {
-        full_name: trimmedName,
         email: trimmedEmail,
-        password,
         role: accountRole,
         department_id: accountRole === "department_staff" && departmentId ? departmentId : null,
+        ...(action === "create" ? { full_name: trimmedName, password } : {}),
       });
       showSuccess(res.message || `Registered ${res.email} as ${res.role}.`);
-      setFullName("");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
-      setDepartmentId("");
+      if (action === "create") {
+        setFullName("");
+        setEmail("");
+        setPassword("");
+        setConfirmPassword("");
+        setDepartmentId("");
+      }
     } catch (err) {
       showError(err instanceof Error ? err.message : "Failed to register administrator.");
     } finally {
@@ -76,116 +77,95 @@ export function AdminRegisterPage() {
   }
 
   return (
-    <AuthLayout>
-      <span className="badge" style={{ marginBottom: "0.75rem", width: "fit-content" }}>
-        <ShieldCheck size={13} /> Admin-Only Provisioning
-      </span>
-      <h1 className="card-title">Register Administrator</h1>
-      <p className="card-subtitle">
-        Create a new administrator or department staff account. Restricted to system administrators.
-      </p>
+    <section className="admin-register-page">
+      <header className="admin-register-header">
+        <span className="badge"><ShieldCheck size={13} /> Admin-Only Provisioning</span>
+        <h1 className="card-title">Admin account access</h1>
+        <p className="card-subtitle" style={{ marginBottom: 0 }}>
+          Create a new staff account or update the role on an existing account.
+        </p>
+      </header>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="form-group">
-          <label htmlFor="admin-reg-name">Full Name</label>
-          <div className="input-with-icon">
-            <User size={16} className="input-icon" />
-            <input
-              id="admin-reg-name"
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Enter full name"
-              required
-            />
-          </div>
+      <div className="wide-card admin-register-card">
+        <div className="admin-register-toggle" role="tablist" aria-label="Admin account action">
+          <button type="button" role="tab" aria-selected={action === "create"} className={action === "create" ? "active" : ""} onClick={() => setAction("create")}>
+            <UserPlus size={16} /> Create account
+          </button>
+          <button type="button" role="tab" aria-selected={action === "repair"} className={action === "repair" ? "active" : ""} onClick={() => setAction("repair")}>
+            <UserCog size={16} /> Update existing role
+          </button>
         </div>
 
-        <div className="form-group">
-          <label htmlFor="admin-reg-email">Official Email Address</label>
-          <div className="input-with-icon">
-            <Mail size={16} className="input-icon" />
-            <input
-              id="admin-reg-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@civicpulse.gov"
-              autoComplete="off"
-              required
-            />
-          </div>
-        </div>
+        <p className="card-subtitle admin-register-hint">
+          {action === "create"
+            ? "Create sign-in credentials for a system administrator or department staff member."
+            : "Enter the account’s exact email and select its role. The account password stays unchanged."}
+        </p>
 
-        <div className="form-group">
-          <label htmlFor="admin-reg-role">Role</label>
-          <select
-            id="admin-reg-role"
-            value={accountRole}
-            onChange={(e) => setAccountRole(e.target.value as "admin" | "department_staff")}
-          >
-            <option value="admin">System Administrator</option>
-            <option value="department_staff">Department Staff</option>
-          </select>
-        </div>
+        <form onSubmit={handleSubmit} noValidate>
+          {action === "create" && (
+            <div className="form-group">
+              <label htmlFor="admin-reg-name">Full name</label>
+              <div className="input-with-icon">
+                <User size={16} className="input-icon" />
+                <input id="admin-reg-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter full name" autoComplete="name" required />
+              </div>
+            </div>
+          )}
 
-        {accountRole === "department_staff" && (
           <div className="form-group">
-            <label htmlFor="admin-reg-dept">Assigned Department</label>
+            <label htmlFor="admin-reg-email">Account email</label>
             <div className="input-with-icon">
-              <Building2 size={16} className="input-icon" />
-              <select
-                id="admin-reg-dept"
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                style={{ paddingLeft: "2.35rem" }}
-              >
-                <option value="">Select department (optional)</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name} ({dept.code})
-                  </option>
-                ))}
-              </select>
+              <Mail size={16} className="input-icon" />
+              <input id="admin-reg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@organization.gov" autoComplete="off" required />
             </div>
           </div>
-        )}
 
-        <div className="form-group">
-          <label htmlFor="admin-reg-password">Password (min 8 characters)</label>
-          <PasswordInput
-            id="admin-reg-password"
-            value={password}
-            onChange={setPassword}
-            placeholder="Create a strong password"
-            autoComplete="new-password"
-            required
-          />
-        </div>
+          <div className="form-grid admin-register-role-grid">
+            <div className="form-group">
+              <label htmlFor="admin-reg-role">Account role</label>
+              <select id="admin-reg-role" value={accountRole} onChange={(e) => setAccountRole(e.target.value as "admin" | "department_staff")}>
+                <option value="admin">System Administrator</option>
+                <option value="department_staff">Department Staff</option>
+              </select>
+            </div>
 
-        <div className="form-group">
-          <label htmlFor="admin-reg-confirm">Confirm Password</label>
-          <PasswordInput
-            id="admin-reg-confirm"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            placeholder="Re-enter password"
-            autoComplete="new-password"
-            required
-          />
-        </div>
+            {accountRole === "department_staff" && (
+              <div className="form-group">
+                <label htmlFor="admin-reg-dept">Assigned department</label>
+                <div className="input-with-icon">
+                  <Building2 size={16} className="input-icon" />
+                  <select id="admin-reg-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} style={{ paddingLeft: "2.35rem" }}>
+                    <option value="">Select department (optional)</option>
+                    {departments.map((dept) => <option key={dept.id} value={dept.id}>{dept.name} ({dept.code})</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
 
-        <button className="btn btn-navy btn-full" type="submit" disabled={loading}>
-          <UserPlus size={16} />
-          {loading ? "Registering..." : "Create Admin Account"}
-        </button>
-      </form>
+          {action === "create" && (
+            <div className="form-grid">
+              <div className="form-group">
+                <label htmlFor="admin-reg-password">Password</label>
+                <PasswordInput id="admin-reg-password" value={password} onChange={setPassword} placeholder="At least 8 characters" autoComplete="new-password" required />
+              </div>
+              <div className="form-group">
+                <label htmlFor="admin-reg-confirm">Confirm password</label>
+                <PasswordInput id="admin-reg-confirm" value={confirmPassword} onChange={setConfirmPassword} placeholder="Re-enter password" autoComplete="new-password" required />
+              </div>
+            </div>
+          )}
 
-      <div className="auth-links">
-        <Link className="text-link" to="/admin" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-          <ArrowLeft size={14} /> Back to Admin Dashboard
-        </Link>
+          <div className="form-actions admin-register-actions">
+            <Link className="btn btn-secondary" to="/admin"><ArrowLeft size={15} /> Dashboard</Link>
+            <button className="btn" type="submit" disabled={loading}>
+              {action === "create" ? <UserPlus size={16} /> : <UserCog size={16} />}
+              {loading ? "Saving..." : action === "create" ? "Create account" : "Update role"}
+            </button>
+          </div>
+        </form>
       </div>
-    </AuthLayout>
+    </section>
   );
 }

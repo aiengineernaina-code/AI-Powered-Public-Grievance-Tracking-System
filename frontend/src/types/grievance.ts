@@ -71,20 +71,15 @@ export interface GrievanceDetail extends Grievance {
 export interface GrievanceCreatePayload {
   title: string;
   description: string;
-  category: string;
   location: string;
-  department_id?: string | null;
-  priority: GrievancePriority;
   attachment_url?: string | null;
 }
 
 export interface GrievanceUpdatePayload {
   title?: string;
   description?: string;
-  category?: string;
   location?: string;
-  department_id?: string | null;
-  priority?: GrievancePriority;
+  attachment_url?: string | null;
 }
 
 export interface GrievanceAICorrectionPayload {

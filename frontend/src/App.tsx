@@ -1,15 +1,14 @@
-import { useState, type ReactNode } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
-  LogOut,
   Menu,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { CitizenLayout } from "./components/CitizenLayout";
+import { AdminLayout } from "./components/AdminLayout";
 import { useAuth } from "./context/AuthContext";
-import { useToast } from "./context/ToastContext";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { AdminRegisterPage } from "./pages/AdminRegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -22,6 +21,24 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SubmitGrievancePage } from "./pages/SubmitGrievancePage";
 import { TermsPage } from "./pages/TermsPage";
 import { TrackComplaintPage } from "./pages/TrackComplaintPage";
+
+const KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000;
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
+
+function useBackendKeepAlive() {
+  useEffect(() => {
+    const healthUrl = `${API_BASE_URL.replace(/\/$/, "")}/health`;
+    const ping = () => {
+      void fetch(healthUrl, { method: "GET", cache: "no-store" }).catch(() => {
+        // Keep-alive is best-effort; normal API requests report service errors to users.
+      });
+    };
+
+    ping();
+    const intervalId = window.setInterval(ping, KEEP_ALIVE_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
+  }, []);
+}
 
 function ProtectedCitizenRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -115,9 +132,8 @@ function PublicOnlyRoute({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const { user, role, signOut } = useAuth();
-  const { showSuccess } = useToast();
-  const navigate = useNavigate();
+  useBackendKeepAlive();
+  const { user, role } = useAuth();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -125,19 +141,13 @@ export function App() {
   const isWorkspaceRoute =
     location.pathname === "/" ||
     location.pathname === "/admin" ||
+    location.pathname === "/admin/register" ||
     location.pathname === "/dashboard" ||
     location.pathname === "/home" ||
     location.pathname === "/submit" ||
     location.pathname === "/grievances" ||
     location.pathname === "/track" ||
     location.pathname === "/profile";
-
-  async function handleLogout() {
-    await signOut();
-    setMobileNavOpen(false);
-    showSuccess("Logged out successfully.");
-    navigate("/login", { replace: true });
-  }
 
   return (
     <div className="app-shell">
@@ -177,9 +187,6 @@ export function App() {
                   <LayoutDashboard size={15} /> Workspace
                 </NavLink>
                 <span className="nav-user-pill">{role.replace("_", " ")}</span>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                  <LogOut size={14} /> Logout
-                </button>
               </>
             )}
           </nav>
@@ -202,7 +209,9 @@ export function App() {
             path="/admin/register"
             element={
               <StrictAdminRoute>
-                <AdminRegisterPage />
+                <AdminLayout>
+                  <AdminRegisterPage />
+                </AdminLayout>
               </StrictAdminRoute>
             }
           />

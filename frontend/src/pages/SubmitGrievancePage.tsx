@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   BrainCircuit,
   FileText,
-  FolderKanban,
   MapPin,
   Send,
   Sparkles,
@@ -15,29 +14,9 @@ import { useToast } from "../context/ToastContext";
 import {
   classifyGrievance,
   createGrievance,
-  listDepartments,
   uploadGrievanceAttachment,
 } from "../lib/api";
-import type { ClassificationPreview, Department, GrievancePriority } from "../types/grievance";
-
-const CATEGORIES = [
-  "Water Supply",
-  "Electricity",
-  "Public Works",
-  "Transportation",
-  "Sanitation",
-  "Healthcare",
-  "Education",
-  "Public Safety",
-  "Other",
-];
-
-const PRIORITIES: { value: GrievancePriority; label: string }[] = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "critical", label: "Critical" },
-];
+import type { ClassificationPreview } from "../types/grievance";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_OR_EXT = /\.(jpg|jpeg|png|webp|pdf|doc|docx)$/i;
@@ -47,29 +26,14 @@ export function SubmitGrievancePage() {
   const { session } = useAuth();
   const { showError, showSuccess } = useToast();
 
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
   const [location, setLocation] = useState("");
-  const [departmentId, setDepartmentId] = useState("");
-  const [priority, setPriority] = useState<GrievancePriority>("medium");
   const [file, setFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [aiPreview, setAiPreview] = useState<ClassificationPreview | null>(null);
   const [classifying, setClassifying] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    void listDepartments()
-      .then((items) => {
-        setDepartments(items);
-        if (items.length > 0) {
-          setDepartmentId(items[0].id);
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -123,13 +87,6 @@ export function SubmitGrievancePage() {
     try {
       const prediction = await classifyGrievance(title.trim(), description.trim());
       setAiPreview(prediction);
-      setCategory(prediction.category);
-      setPriority(prediction.priority);
-
-      const matchedDept = departments.find((d) => d.code === prediction.department_code);
-      if (matchedDept) {
-        setDepartmentId(matchedDept.id);
-      }
       showSuccess(
         `AI classified as "${prediction.category}" (${prediction.priority} priority, ${Math.round(prediction.confidence * 100)}% confidence).`
       );
@@ -156,10 +113,6 @@ export function SubmitGrievancePage() {
       showError("Detailed description must be between 10 and 5000 characters.");
       return;
     }
-    if (!category.trim()) {
-      showError("Please select a complaint category.");
-      return;
-    }
     if (trimmedLoc.length < 3 || trimmedLoc.length > 255) {
       showError("Location must be between 3 and 255 characters.");
       return;
@@ -181,10 +134,7 @@ export function SubmitGrievancePage() {
       const created = await createGrievance(session.access_token, {
         title: trimmedTitle,
         description: trimmedDesc,
-        category,
         location: trimmedLoc,
-        department_id: departmentId || null,
-        priority,
         attachment_url: attachmentUrl,
       });
 
@@ -214,10 +164,10 @@ export function SubmitGrievancePage() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        {/* A. Complaint Information */}
+        {/* Complaint Information */}
         <div className="form-section-card">
           <h3 className="form-section-title">
-            <FileText size={16} /> A. Complaint Information
+            <FileText size={16} /> Complaint Information
           </h3>
           <div className="form-group">
             <label htmlFor="grievance-title">Complaint Title *</label>
@@ -245,64 +195,10 @@ export function SubmitGrievancePage() {
           </div>
         </div>
 
-        {/* B. Classification */}
+        {/* Location Information */}
         <div className="form-section-card">
           <h3 className="form-section-title">
-            <FolderKanban size={16} /> B. Classification &amp; Priority
-          </h3>
-          <div className="form-grid-3">
-            <div className="form-group">
-              <label htmlFor="grievance-category">Complaint Category *</label>
-              <select
-                id="grievance-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {CATEGORIES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="grievance-department">Department</label>
-              <select
-                id="grievance-department"
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-              >
-                <option value="">Auto-assign by AI</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="grievance-priority">Priority *</label>
-              <select
-                id="grievance-priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as GrievancePriority)}
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* C. Location Information */}
-        <div className="form-section-card">
-          <h3 className="form-section-title">
-            <MapPin size={16} /> C. Location Information
+            <MapPin size={16} /> Location Information
           </h3>
           <div className="form-group">
             <label htmlFor="grievance-location">Location / Address *</label>
@@ -318,10 +214,10 @@ export function SubmitGrievancePage() {
           </div>
         </div>
 
-        {/* D. Supporting Documents */}
+        {/* Supporting Documents */}
         <div className="form-section-card">
           <h3 className="form-section-title">
-            <UploadCloud size={16} /> D. Supporting Documents (Optional)
+            <UploadCloud size={16} /> Supporting Documents (Optional)
           </h3>
           <div className="dropzone">
             <div className="dropzone-info">
@@ -361,10 +257,10 @@ export function SubmitGrievancePage() {
           )}
         </div>
 
-        {/* E. AI Classification Preview */}
+        {/* AI Classification Preview */}
         <div className="form-section-card">
           <h3 className="form-section-title">
-            <BrainCircuit size={16} /> E. AI Classification Preview
+            <BrainCircuit size={16} /> AI Classification Preview
           </h3>
           {classifying ? (
             <div>

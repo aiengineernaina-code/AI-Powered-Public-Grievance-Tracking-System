@@ -88,6 +88,12 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
+### 4. Deployment (Vercel frontend + Render backend)
+- Deploy `backend/` as a Render Web Service and use `uvicorn app.main:app --host 0.0.0.0 --port $PORT` as the start command. Configure the backend's Supabase and AI settings in Render environment variables.
+- Set Render's `CORS_ORIGINS` to your exact Vercel site origin (for example, `https://your-project.vercel.app`; do not include a trailing slash).
+- Deploy `frontend/` on Vercel. Set `VITE_API_BASE_URL` to your Render API URL ending in `/api` (for example, `https://your-service.onrender.com/api`), along with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Vite environment variables are included at build time, so redeploy after changing them.
+- While the site is open, the frontend calls the backend `/health` endpoint immediately and every 10 minutes. This best-effort browser ping can wake a sleeping service, but it cannot keep Render awake when nobody has the site open, and background browser timers may be throttled. Use an always-on Render plan if continuous availability is required.
+
 ## ⚙️ Workflow
 1. Citizen registers or logs in and submits a complaint (with optional file attachment).
 2. AI analyzes the complaint text to predict category, department, priority, and summary.

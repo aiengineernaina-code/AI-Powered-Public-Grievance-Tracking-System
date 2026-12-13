@@ -17,6 +17,7 @@ import type {
   PublicPortalStats,
   UserRole,
 } from "../types/grievance";
+import { supabase } from "./supabase";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 
@@ -35,7 +36,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const detail = Array.isArray(body.detail)
       ? body.detail.map((item: { msg?: string }) => item.msg ?? "Invalid input").join(", ")
       : body.detail;
-    throw new Error(detail ?? `Request failed with status ${response.status}`);
+    const endpoint = path.split("?")[0];
+    throw new Error(detail ?? `Request to ${endpoint} failed with status ${response.status}. Check the backend terminal for the error details.`);
   }
 
   return response.json() as Promise<T>;
@@ -56,9 +58,34 @@ export async function checkEmailExists(email: string): Promise<boolean | null> {
 export async function getCurrentUserProfile(
   accessToken: string
 ): Promise<{ id: string; email: string; role: UserRole }> {
-  return request<{ id: string; email: string; role: UserRole }>("/auth/me", {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  if (!supabase) {
+    throw new Error("Supabase is not configured. Check the frontend environment settings.");
+  }
+
+  const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
+  if (authError || !authData.user) {
+    throw new Error(authError?.message ?? "Could not verify the signed-in account.");
+  }
+
+  // Read the authoritative role from this user's own database profile (RLS applies).
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id, email, role")
+    .eq("id", authData.user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    throw new Error(`Could not read account role from the database: ${profileError.message}`);
+  }
+  if (!profile || !["citizen", "admin", "department_staff"].includes(profile.role)) {
+    throw new Error("No valid account role was found in the database profile.");
+  }
+
+  return {
+    id: profile.id,
+    email: profile.email ?? authData.user.email ?? "",
+    role: profile.role as UserRole,
+  };
 }
 
 export function listDepartments(): Promise<Department[]> {
@@ -260,9 +287,9 @@ export function deleteDepartment(
 export function registerAdminAccount(
   accessToken: string,
   payload: {
-    full_name: string;
+    full_name?: string;
     email: string;
-    password: string;
+    password?: string;
     role: "admin" | "department_staff";
     department_id?: string | null;
   }

@@ -231,7 +231,7 @@ class GrievanceApiTests(unittest.TestCase):
             json={"title": "Broken water pipe near gate", "priority": "urgent"},
         )
         self.assertEqual(patch_res.status_code, 200)
-        self.assertEqual(patch_res.json()["priority"], "urgent")
+        self.assertEqual(patch_res.json()["priority"], patch_res.json()["ai_priority"])
 
         # 5. Another citizen cannot view, edit, or delete user-1's grievance
         self.active_user = {"id": "user-2", "email": "user2@example.com", "role": "citizen"}
@@ -364,6 +364,7 @@ class GrievanceApiTests(unittest.TestCase):
         )
         self.assertEqual(create_res.status_code, 201)
         grievance_id = create_res.json()["id"]
+        original_priority = create_res.json()["priority"]
         self.assertEqual(len(self.fake_supabase.db["grievance_updates"]), 1)
 
         # 3. Invalid department on status update fails before mutating grievance or history
@@ -384,7 +385,7 @@ class GrievanceApiTests(unittest.TestCase):
         )
         self.assertEqual(fail_status_res.status_code, 500)
         self.assertEqual(self.fake_supabase.db["grievances"][0]["status"], "submitted")
-        self.assertEqual(self.fake_supabase.db["grievances"][0]["priority"], "high")
+        self.assertEqual(self.fake_supabase.db["grievances"][0]["priority"], original_priority)
         self.assertEqual(len(self.fake_supabase.db["grievance_updates"]), 1)
 
 

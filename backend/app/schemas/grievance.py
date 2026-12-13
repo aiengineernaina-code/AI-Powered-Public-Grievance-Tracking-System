@@ -45,10 +45,7 @@ class GrievanceClassifyResponse(BaseModel):
 class GrievanceCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=200)
     description: str = Field(..., min_length=10, max_length=5000)
-    category: str = Field(..., min_length=2, max_length=100)
-    priority: GrievancePriority = "medium"
     location: str = Field(..., min_length=3, max_length=255)
-    department_id: str | None = Field(default=None, max_length=64)
     attachment_url: str | None = Field(default=None, max_length=1000)
 
     @field_validator("title")
@@ -61,17 +58,12 @@ class GrievanceCreate(BaseModel):
     def validate_description(cls, value: str) -> str:
         return _strip_required(value, "Detailed description", 10)
 
-    @field_validator("category")
-    @classmethod
-    def validate_category(cls, value: str) -> str:
-        return _strip_required(value, "Complaint category", 2)
-
     @field_validator("location")
     @classmethod
     def validate_location(cls, value: str) -> str:
         return _strip_required(value, "Location", 3)
 
-    @field_validator("department_id", "attachment_url")
+    @field_validator("attachment_url")
     @classmethod
     def normalize_optional(cls, value: str | None) -> str | None:
         if value is None:

@@ -46,7 +46,7 @@ class FakeAdminQuery:
         self._filters.append((col, value.lower()))
         return self
 
-    def upsert(self, payload):
+    def upsert(self, payload, **_kwargs):
         self._op = "upsert"
         self._payload = payload
         return self
@@ -115,10 +115,13 @@ class FakeAdminQuery:
 
 class FakeAdminAuth:
     def __init__(self):
-        self.admin = SimpleNamespace(create_user=self._create_user)
+        self.admin = SimpleNamespace(create_user=self._create_user, update_user_by_id=self._update_user)
 
     def _create_user(self, attrs: dict):
         return SimpleNamespace(user=SimpleNamespace(id=str(uuid4()), email=attrs["email"]))
+
+    def _update_user(self, _user_id: str, _attrs: dict):
+        return SimpleNamespace(user=SimpleNamespace(id=_user_id))
 
 
 class FakeAdminSupabase:
@@ -221,6 +224,20 @@ class AdminApiTests(unittest.TestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["role"], "admin")
         self.assertEqual(res.json()["email"], "newadmin@example.com")
+        admin_profile = next(p for p in self.fake_sb.db["profiles"] if p.get("email") == "newadmin@example.com")
+        self.assertEqual(admin_profile["role"], "admin")
+
+        repair_res = self.client.post(
+            "/api/admin/register",
+            json={
+                "email": "alice@example.com",
+                "role": "admin",
+            },
+        )
+        self.assertEqual(repair_res.status_code, 201)
+        self.assertIn("password was not changed", repair_res.json()["message"])
+        repaired_profile = next(p for p in self.fake_sb.db["profiles"] if p.get("email") == "alice@example.com")
+        self.assertEqual(repaired_profile["role"], "admin")
 
 
 if __name__ == "__main__":
