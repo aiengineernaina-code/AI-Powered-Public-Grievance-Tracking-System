@@ -138,35 +138,42 @@ export function AdminDashboardPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const effectiveStatus =
-        section === "in_progress"
-          ? "in_progress"
-          : section === "resolved"
-            ? "resolved"
-            : section === "rejected"
-              ? "rejected"
-              : statusFilter;
+      const grievanceSections: AdminSection[] = ["all", "pending", "in_progress", "resolved", "rejected"];
 
-      const [statsRes, deptsRes, grievRes] = await Promise.all([
-        getAdminStats(token),
-        listDepartments(),
-        listAdminGrievances(token, {
-          search,
-          department_id: deptFilter,
-          category: catFilter,
-          priority: prioFilter,
-          status: effectiveStatus,
-          sort: sortBy,
-        }),
-      ]);
-
-      setStats(statsRes);
-      setDepartments(deptsRes);
-      setGrievances(
-        section === "pending"
-          ? grievRes.filter((g) => g.status === "submitted" || g.status === "under_review")
-          : grievRes
-      );
+      if (section === "dashboard") {
+        const [statsRes, deptsRes, grievRes] = await Promise.all([
+          getAdminStats(token),
+          listDepartments(),
+          listAdminGrievances(token, { sort: sortBy }),
+        ]);
+        setStats(statsRes);
+        setDepartments(deptsRes);
+        setGrievances(grievRes);
+      } else if (grievanceSections.includes(section)) {
+        const effectiveStatus =
+          section === "in_progress" || section === "resolved" || section === "rejected"
+            ? section
+            : statusFilter;
+        const [deptsRes, grievRes] = await Promise.all([
+          listDepartments(),
+          listAdminGrievances(token, {
+            search,
+            department_id: deptFilter,
+            category: catFilter,
+            priority: prioFilter,
+            status: effectiveStatus,
+            sort: sortBy,
+          }),
+        ]);
+        setDepartments(deptsRes);
+        setGrievances(
+          section === "pending"
+            ? grievRes.filter((g) => g.status === "submitted" || g.status === "under_review")
+            : grievRes
+        );
+      } else if (section === "departments") {
+        setDepartments(await listDepartments());
+      }
     } catch (err) {
       showError(err instanceof Error ? err.message : "Failed to load admin data.");
     } finally {
