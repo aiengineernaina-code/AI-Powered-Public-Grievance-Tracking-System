@@ -2,7 +2,9 @@ name: Keep Render API awake during daytime
 
 on:
   schedule:
-    # India time: every 10 minutes from 06:03 through 23:53.
+    # Pre-wake at 05:53, then ping every 10 minutes through 23:53 India time.
+    - cron: "53 5 * * *"
+      timezone: "Asia/Kolkata"
     - cron: "3,13,23,33,43,53 6-23 * * *"
       timezone: "Asia/Kolkata"
   workflow_dispatch:
