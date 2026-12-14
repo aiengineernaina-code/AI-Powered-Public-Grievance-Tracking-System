@@ -214,6 +214,7 @@ export function listAdminGrievances(
     priority?: GrievancePriority | "";
     status?: GrievanceStatus | "";
     sort?: "newest" | "oldest" | "priority";
+    limit?: number;
   }
 ): Promise<AdminGrievance[]> {
   const params = new URLSearchParams();
@@ -223,6 +224,7 @@ export function listAdminGrievances(
   if (filters?.priority) params.set("priority", filters.priority);
   if (filters?.status) params.set("status", filters.status);
   if (filters?.sort) params.set("sort", filters.sort);
+  if (filters?.limit) params.set("limit", String(filters.limit));
   const qs = params.toString();
   return request<AdminGrievance[]>(`/admin/grievances${qs ? `?${qs}` : ""}`, {
     headers: { Authorization: `Bearer ${accessToken}` },

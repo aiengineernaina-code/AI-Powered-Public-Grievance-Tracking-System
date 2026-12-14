@@ -1,4 +1,5 @@
 import logging
+from functools import lru_cache
 from typing import Any
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -10,6 +11,12 @@ bearer_scheme = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)
 
 
+@lru_cache(maxsize=1)
+def _cached_supabase_admin_client(url: str, service_role_key: str) -> Client:
+    """Reuse the HTTP connection pool across API requests."""
+    return create_client(url, service_role_key)
+
+
 def get_supabase_admin(settings: Settings = Depends(get_settings)) -> Client:
     """Return a Supabase client authenticated with the service role key."""
     if not settings.is_supabase_configured:
@@ -17,7 +24,7 @@ def get_supabase_admin(settings: Settings = Depends(get_settings)) -> Client:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase credentials are not configured on the backend.",
         )
-    return create_client(settings.supabase_url, settings.supabase_service_role_key)
+    return _cached_supabase_admin_client(settings.supabase_url, settings.supabase_service_role_key)
 
 
 def get_current_user(

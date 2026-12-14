@@ -42,6 +42,10 @@ class FakeAdminQuery:
         self._filters.append((col, value))
         return self
 
+    def in_(self, col: str, values: list[object]):
+        self._filters.append((col, set(values)))
+        return self
+
     def ilike(self, col: str, value: str):
         self._filters.append((col, value.lower()))
         return self
@@ -71,7 +75,11 @@ class FakeAdminQuery:
         now = datetime.now(timezone.utc).isoformat()
 
         if self._op == "select":
-            matched = [dict(r) for r in rows if all(r.get(c) == v for c, v in self._filters)]
+            matched = [
+                dict(r)
+                for r in rows
+                if all(r.get(c) in v if isinstance(v, set) else r.get(c) == v for c, v in self._filters)
+            ]
             if self._order_col:
                 matched.sort(key=lambda r: r.get(self._order_col, ""), reverse=self._order_desc)
             if self._limit is not None:

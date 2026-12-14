@@ -97,11 +97,16 @@ def list_admin_grievances(
     priority: GrievancePriority | None = Query(default=None),
     status_filter: GrievanceStatus | None = Query(default=None, alias="status"),
     sort: Literal["newest", "oldest", "priority"] = Query(default="newest"),
+    limit: int | None = Query(default=None, ge=1, le=500),
     _admin: dict[str, Any] = Depends(require_admin),
     supabase: Client = Depends(get_supabase_admin),
 ) -> list[dict[str, Any]]:
     """List all grievances with citizen & department details, search, filters, and sorting."""
-    query = supabase.table("grievances").select("*")
+    query = supabase.table("grievances").select(
+        "id, tracking_code, citizen_id, department_id, title, description, category, "
+        "ai_category, ai_priority, ai_confidence, ai_summary, ai_suggested_department, "
+        "priority, status, location, attachment_url, created_at, updated_at"
+    )
     if department_id:
         query = query.eq("department_id", _validate_uuid(department_id, "department ID"))
     if category:
@@ -111,12 +116,23 @@ def list_admin_grievances(
     if status_filter:
         query = query.eq("status", status_filter)
 
-    rows = query.order("created_at", desc=(sort != "oldest")).execute().data or []
+    query = query.order("created_at", desc=(sort != "oldest"))
+    if limit is not None:
+        query = query.limit(limit)
+    rows = query.execute().data or []
 
     depts = supabase.table("departments").select("id, name").execute().data or []
     dept_map = {d["id"]: d["name"] for d in depts}
 
-    profiles = supabase.table("profiles").select("id, full_name, email, phone").execute().data or []
+    citizen_ids = list({row.get("citizen_id") for row in rows if row.get("citizen_id")})
+    profiles = (
+        supabase.table("profiles")
+        .select("id, full_name, email")
+        .in_("id", citizen_ids)
+        .execute()
+        .data
+        or []
+    ) if citizen_ids else []
     profile_map = {p["id"]: p for p in profiles}
 
     enriched: list[dict[str, Any]] = []

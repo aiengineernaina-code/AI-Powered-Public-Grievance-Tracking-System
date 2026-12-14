@@ -141,13 +141,11 @@ export function AdminDashboardPage() {
       const grievanceSections: AdminSection[] = ["all", "pending", "in_progress", "resolved", "rejected"];
 
       if (section === "dashboard") {
-        const [statsRes, deptsRes, grievRes] = await Promise.all([
+        const [statsRes, grievRes] = await Promise.all([
           getAdminStats(token),
-          listDepartments(),
-          listAdminGrievances(token, { sort: sortBy }),
+          listAdminGrievances(token, { sort: "newest", limit: 8 }),
         ]);
         setStats(statsRes);
-        setDepartments(deptsRes);
         setGrievances(grievRes);
       } else if (grievanceSections.includes(section)) {
         const effectiveStatus =
@@ -192,7 +190,7 @@ export function AdminDashboardPage() {
         .then(setCitizens)
         .catch((err) => showError(err instanceof Error ? err.message : "Failed to load citizens."));
     }
-    if (section === "analytics" || section === "dashboard") {
+    if (section === "analytics") {
       void getAdminAnalytics(token, { start_date: startDate, end_date: endDate })
         .then(setAnalytics)
         .catch(() => {});
