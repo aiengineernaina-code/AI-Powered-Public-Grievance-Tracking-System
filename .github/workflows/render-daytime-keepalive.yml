@@ -1,0 +1,21 @@
+name: Keep Render API awake during daytime
+
+on:
+  schedule:
+    # India time: every 10 minutes from 06:03 through 23:53.
+    - cron: "3,13,23,33,43,53 6-23 * * *"
+      timezone: "Asia/Kolkata"
+  workflow_dispatch:
+
+jobs:
+  ping-render-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping backend health endpoint
+        env:
+          HEALTH_URL: https://ai-powered-public-grievance-tracking.onrender.com/api/health
+        run: >-
+          curl --fail --silent --show-error
+          --retry 2 --retry-delay 10 --retry-all-errors --max-time 30
+          "$HEALTH_URL"
